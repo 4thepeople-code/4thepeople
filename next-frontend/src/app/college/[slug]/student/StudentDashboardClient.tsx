@@ -187,63 +187,79 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
 
   return (
     <PublicLayout collegeSlug={slug} collegeName={collegeDisplay}>
-      <div className="college-scope student-scope min-h-[calc(100vh-140px)] bg-[var(--surface-page)] text-[var(--text-primary)]">
-        {/* Hero Banner Section */}
-        <section className="relative overflow-hidden border-b-2 border-[var(--border-strong)] bg-[var(--surface-tile)]">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-16 top-0 hidden h-72 w-72 rounded-full border-[14px] border-[var(--border-strong)]/15 md:block"
-          />
-          <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-            <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="inline-flex items-center gap-3 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-2 shadow-brutal-xs">
-                    <BrandLogo size="md" variant="dark" />
-                    <span className="h-9 w-px bg-[var(--border-strong)] opacity-70" />
-                    <div className="flex flex-col items-center justify-center shrink-0">
-                      <img
-                        src={LBRCE_LOGO_URL}
-                        alt={`${collegeDisplay} Logo`}
-                        className="h-10 w-10 rounded-full object-contain bg-white border border-[var(--border-strong)] p-0.5 shadow-xs"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLElement).style.display = 'none';
-                        }}
-                      />
-                      <span className="font-display text-[10px] font-black uppercase tracking-wider text-[var(--accent-strong)] mt-0.5 text-center leading-none">
-                        {collegeDisplay}
-                      </span>
-                    </div>
-                  </div>
-
-                  <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-strong)] shadow-brutal-xs">
-                    <GraduationCap className="h-3.5 w-3.5" />
-                    <span>Student Account</span>
-                  </span>
-
-                  {isManager && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-purple-500/40 bg-purple-500/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 shadow-brutal-xs">
-                      <Shield className="h-3.5 w-3.5 text-purple-500" />
-                      <span>Club Manager ({myClubs.length})</span>
-                    </span>
-                  )}
-                </div>
-
-                <h1 className="font-campus text-4xl uppercase leading-[0.95] tracking-wide text-[var(--text-primary)] sm:text-5xl">
-                  WELCOME BACK, <span className="text-[var(--accent-strong)]">{user.name || 'STUDENT'}.</span>
-                </h1>
-
-                <div className="flex flex-wrap items-center gap-3 text-xs">
-                  {user.rollNumber && (
-                    <span className="inline-flex items-center rounded-lg border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3 py-1 font-mono text-xs font-bold text-[var(--accent-strong)] shadow-brutal-xs">
-                      Roll: {user.rollNumber}
-                    </span>
-                  )}
-                  <span className="font-semibold text-[var(--text-secondary)]">
-                    {user.email}
-                  </span>
-                </div>
+      <div className="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+        {/* Manager Workspace Banner if user has active club manager memberships */}
+        {isManager && (
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-500/10 via-blue-500/10 to-purple-500/10 border border-cyan-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-cyan-500/20 text-[#00F0FF] shrink-0">
+                <Building2 className="w-5 h-5" />
               </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#00F0FF]">
+                  Club Manager Workspace Available
+                </p>
+                <p className="text-xs text-gray-300">
+                  You are an authorized manager for <strong>{myClubs.length} {myClubs.length === 1 ? 'club' : 'clubs'}</strong>. Switch anytime to create events and manage member registrations.
+                </p>
+              </div>
+            </div>
+            <Link
+              href={`/college/${slug}/manager`}
+              className="px-4 py-2 rounded-xl bg-[#00F0FF] hover:bg-[#38f2ff] text-black text-xs font-extrabold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-md shadow-cyan-500/20 whitespace-nowrap shrink-0"
+            >
+              <span>Switch to Manager Workspace</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        )}
+
+        {/* Student Welcome Header Card */}
+        <div
+          className={`p-6 sm:p-8 rounded-3xl border shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-6 transition-all ${
+            isDark ? 'bg-[#12141C] border-white/10' : 'bg-white border-slate-200 shadow-slate-200/50'
+          }`}
+        >
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-[#00F0FF] text-[11px] font-bold uppercase tracking-wider">
+                <GraduationCap className="w-3.5 h-3.5" />
+                <span>Student Account • {collegeDisplay}</span>
+              </div>
+              {isManager && (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 text-[11px] font-bold uppercase tracking-wider">
+                  <Shield className="w-3.5 h-3.5 text-purple-400" />
+                  <span>Club Manager ({myClubs.length})</span>
+                </div>
+              )}
+            </div>
+            <h1
+              className={`font-['Syne',sans-serif] text-2xl sm:text-4xl font-extrabold uppercase tracking-tight ${
+                isDark ? 'text-white' : 'text-[#0F172A]'
+              }`}
+            >
+              WELCOME BACK, <span className="text-[#00F0FF]">{user.name || 'STUDENT'}.</span>
+            </h1>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              {user.rollNumber && (
+                <span className={`px-2.5 py-1 rounded-lg font-mono font-bold uppercase border ${
+                  isDark ? 'bg-white/5 border-white/10 text-cyan-400' : 'bg-slate-100 border-slate-200 text-cyan-700'
+                }`}>
+                  Roll: {user.rollNumber}
+                </span>
+              )}
+              {user.section && (
+                <span className={`px-2.5 py-1 rounded-lg font-mono font-bold uppercase border ${
+                  isDark ? 'bg-white/5 border-white/10 text-emerald-400' : 'bg-slate-100 border-slate-200 text-emerald-700'
+                }`}>
+                  Sec: {user.section}
+                </span>
+              )}
+              <span className={`text-xs ${isDark ? 'text-gray-400' : 'text-slate-500'}`}>
+                {user.email}
+              </span>
+            </div>
+          </div>
 
               {/* Quick Header Actions */}
               <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -792,15 +808,22 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                        <div className="p-4 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] shadow-brutal-xs">
-                          <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                            Roll Number
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                      <div className={`p-4 rounded-2xl border ${isDark ? 'bg-white/5 border-white/5' : 'bg-slate-50 border-slate-200'}`}>
+                        <span className={`block text-[10px] font-bold uppercase tracking-wider mb-1 ${isDark ? 'text-gray-400' : 'text-slate-500'}`}>
+                          Roll Number &amp; Section
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-sm text-[#00F0FF]">
+                            {studentUser.rollNumber || 'N/A'}
                           </span>
-                          <span className="font-mono font-bold text-sm text-[var(--accent-strong)]">
-                            {studentUser.rollNumber || 'Not provided'}
-                          </span>
+                          {studentUser.section && (
+                            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                              Sec {studentUser.section}
+                            </span>
+                          )}
                         </div>
+                      </div>
 
                         <div className="p-4 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] shadow-brutal-xs">
                           <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">

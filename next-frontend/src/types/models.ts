@@ -84,6 +84,10 @@ export interface User {
   rollNumber?: string | null;
   departmentId?: string | null;
   admissionYear?: number | null;
+  phone?: string | null;
+  gender?: string | null;
+  yearOfStudy?: string | null;
+  section?: string | null;
   isActive: boolean;
   claimedAt?: string | null;
   avatar?: UserAvatar | null;
@@ -91,6 +95,7 @@ export interface User {
   updatedAt?: string;
   memberships?: Membership[];
   department?: Department | null;
+  college?: College | null;
 }
 
 export interface PlatformAdmin {
@@ -112,8 +117,34 @@ export interface CustomFormField {
   options?: string[]; // for SELECT, RADIO, CHECKBOX
 }
 
+export interface TeamSettings {
+  enabled: boolean;
+  minTeamSize: number;
+  maxTeamSize: number;
+  feeModel?: 'PER_TEAM' | 'PER_MEMBER';
+  allowIndividual?: boolean;
+}
+
+export interface TeamMember {
+  name: string;
+  email: string;
+  rollNumber?: string;
+  institutionName?: string;
+  phone?: string;
+  isLeader?: boolean;
+}
+
+export interface TeamRegistrationPayload {
+  isTeamRegistration: true;
+  teamName: string;
+  teamSize: number;
+  teamLeader: TeamMember;
+  teamMembers: TeamMember[];
+}
+
 export interface CustomFormDefinition {
-  fields: CustomFormField[];
+  fields?: CustomFormField[];
+  teamSettings?: TeamSettings | null;
 }
 
 export type EventVisibility = 'COLLEGE' | 'PUBLIC';

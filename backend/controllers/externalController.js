@@ -25,6 +25,8 @@ const asyncHandler = require('../utils/asyncHandler');
 const { AppError } = require('../middleware/errorHandler');
 const { hashExternalOtp, verifyExternalOtpCode } = require('../utils/cryptoUtils');
 const { enqueueEmail } = require('../services/outboxService');
+const { sendExternalOtpEmail } = require('../services/emailService');
+const { assertNoDuplicateParticipants, findParticipantEventMembership } = require('../utils/teamUtils');
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -45,25 +47,31 @@ function jitterSleep() {
 
 /**
  * Builds the signed external JWT.
- * Claims: { type: 'external', email, isEmailVerified: true, hostCollegeId }
- * TTL: 15 minutes.
+ * Claims: { type: 'external', userId, id, email, name, role: 'EXTERNAL', isEmailVerified: true, hostCollegeId, collegeId }
+ * TTL: 7 days (persists user session).
  */
-function issueExternalToken(email, hostCollegeId) {
+function issueExternalToken(email, hostCollegeId, participant = null) {
   const jwtSecret = process.env.JWT_SECRET || process.env.JWT_SECRET_TOKEN;
   if (!jwtSecret && process.env.NODE_ENV === 'production') {
     throw new Error('JWT_SECRET configuration missing in production');
   }
   const effectiveSecret = jwtSecret || 'dev_insecure_jwt_secret_fallback_do_not_use_in_prod';
+  const jwtExpiry = process.env.JWT_EXPIRES_IN || '7d';
 
   return jwt.sign(
     {
       type: 'external',
+      userId: participant?.id,
+      id: participant?.id,
       email,
+      name: participant?.name,
+      role: 'EXTERNAL',
       isEmailVerified: true,
       hostCollegeId,
+      collegeId: hostCollegeId,
     },
     effectiveSecret,
-    { expiresIn: '15m' }
+    { expiresIn: jwtExpiry }
   );
 }
 
@@ -87,39 +95,37 @@ exports.requestExternalOtp = asyncHandler(async (req, res) => {
   const { email, eventId } = req.body; // Validated by schema middleware (email normalized, UUID checked)
 
   // 1. Derive hostCollegeId from the event (public read — no tenant context required)
-  //    The slug in req.collegeId (from BFF proxy) is validated against the event's college_id below.
+  //    or fallback to active college tenant context if requested from college login.
   let hostCollegeId = null;
   let eventTitle = null;
 
-  try {
-    const eventRow = await withTenant(null, async (tx) => {
-      return tx.eventsWithStatus.findFirst({
-        where: {
-          id: eventId,
-          visibility: 'PUBLIC',
-          cancelledAt: null,
-          status: { in: ['UPCOMING', 'ONGOING'] },
-          registrationMode: 'INTERNAL',
-        },
-        select: { id: true, collegeId: true, title: true },
-      });
-    }, { isPublic: true });
+  if (eventId) {
+    try {
+      const eventRow = await withTenant(req.collegeId || null, async (tx) => {
+        return tx.eventsWithStatus.findFirst({
+          where: {
+            id: eventId,
+            cancelledAt: null,
+            ...(req.collegeId ? { collegeId: req.collegeId } : { visibility: 'PUBLIC' }),
+          },
+          select: { id: true, collegeId: true, title: true },
+        });
+      }, { isPublic: !req.collegeId });
 
-    if (eventRow) {
-      hostCollegeId = eventRow.collegeId;
-      eventTitle = eventRow.title;
-
-      // SAFEGUARD: validate URL slug context against actual event ownership.
-      // If the client navigated to /college/colA/... but the event belongs to colB, reject.
-      if (req.collegeId && hostCollegeId !== req.collegeId) {
-        // Log the mismatch but do not reveal details in the response (treat as not found)
-        console.warn(`[externalOtp] Tenant mismatch: req.collegeId=${req.collegeId} event.collegeId=${hostCollegeId} eventId=${eventId}`);
-        hostCollegeId = null; // Treat as not found — silent 200 response
+      if (eventRow) {
+        hostCollegeId = eventRow.collegeId;
+        eventTitle = eventRow.title;
+      } else if (req.collegeId) {
+        hostCollegeId = req.collegeId;
+        eventTitle = 'Campus Events';
       }
+    } catch {
+      hostCollegeId = req.collegeId || null;
+      eventTitle = 'Campus Events';
     }
-  } catch {
-    // Any error during event lookup → treat as not found, return 200 silently
-    hostCollegeId = null;
+  } else if (req.collegeId) {
+    hostCollegeId = req.collegeId;
+    eventTitle = 'Campus Events';
   }
 
   await jitterPromise;
@@ -139,6 +145,7 @@ exports.requestExternalOtp = asyncHandler(async (req, res) => {
     const sixtySecondsAgo = new Date(now.getTime() - 60 * 1000);
 
     let shouldSendOtp = true;
+    let otpDispatchPayload = null;
 
     await withTenant(hostCollegeId, async (tx) => {
       // Daily limit: max 5 OTPs per (email, college_id) in 24h
@@ -191,8 +198,7 @@ exports.requestExternalOtp = asyncHandler(async (req, res) => {
         },
       });
 
-      // 6. Enqueue email via outbox (AES-256-GCM encrypted payload, same pipeline as student activations)
-      //    rawCode enters the encrypted payload here and is never stored in plaintext.
+      // 6. Enqueue email via outbox (AES-256-GCM encrypted payload)
       await enqueueEmail(tx, {
         collegeId: hostCollegeId,
         recipientEmail: email,
@@ -204,8 +210,26 @@ exports.requestExternalOtp = asyncHandler(async (req, res) => {
           expiresInMinutes: 10,
         },
       });
-      // rawCode is now out of scope — it exists only inside the encrypted outbox payload
+
+      otpDispatchPayload = {
+        toEmail: email,
+        code: rawCode,
+        eventTitle: eventTitle || 'the event',
+      };
     });
+
+    // 7. Dispatch OTP email directly via Brevo (strictly outside database transaction)
+    if (otpDispatchPayload) {
+      try {
+        await sendExternalOtpEmail(
+          otpDispatchPayload.toEmail,
+          otpDispatchPayload.code,
+          otpDispatchPayload.eventTitle
+        );
+      } catch (emailErr) {
+        console.error('[externalOtp] Failed to send external OTP email via Brevo:', emailErr.message || emailErr);
+      }
+    }
   } catch (err) {
     // Internal errors must not leak to the client on this endpoint
     console.error('[externalOtp] requestExternalOtp internal error:', err.message);
@@ -233,16 +257,31 @@ exports.requestExternalOtp = asyncHandler(async (req, res) => {
  *   - Marks consumed_at on success — OTP cannot be reused.
  */
 exports.verifyExternalOtp = asyncHandler(async (req, res) => {
-  const { email, code, eventId } = req.body; // Validated by schema middleware
+  const {
+    email,
+    code,
+    eventId,
+    name,
+    phone,
+    institutionName,
+    collegeName,
+    rollNumber,
+    department,
+    gender,
+    yearOfStudy,
+  } = req.body; // Validated by schema middleware
   let effectiveCollegeId = req.collegeId;
 
   if (!effectiveCollegeId && eventId) {
-    const eventRow = await withTenant(null, async (tx) => {
+    const eventRow = await withTenant(req.collegeId || null, async (tx) => {
       return tx.eventsWithStatus.findFirst({
-        where: { id: eventId },
+        where: {
+          id: eventId,
+          ...(req.collegeId ? { collegeId: req.collegeId } : { visibility: 'PUBLIC' }),
+        },
         select: { collegeId: true },
       });
-    }, { isPublic: true });
+    }, { isPublic: !req.collegeId });
     if (eventRow) {
       effectiveCollegeId = eventRow.collegeId;
     }
@@ -255,8 +294,8 @@ exports.verifyExternalOtp = asyncHandler(async (req, res) => {
   const now = new Date();
 
   const result = await withTenant(effectiveCollegeId, async (tx) => {
-    // Find the most recent active OTP for this email within this college
-    const otp = await tx.externalAuthOtp.findFirst({
+    // 1. Look up all active, unconsumed OTPs for this email within this college
+    const activeOtps = await tx.externalAuthOtp.findMany({
       where: {
         email,
         collegeId: effectiveCollegeId,
@@ -266,35 +305,64 @@ exports.verifyExternalOtp = asyncHandler(async (req, res) => {
       orderBy: { createdAt: 'desc' },
     });
 
-    if (!otp) {
-      return { status: 'NOT_FOUND' };
+    if (activeOtps.length > 0) {
+      for (const otp of activeOtps) {
+        if (otp.attempts >= otp.maxAttempts) {
+          continue;
+        }
+
+        // Increment attempts on this candidate record
+        await tx.externalAuthOtp.update({
+          where: { id: otp.id },
+          data: { attempts: { increment: 1 } },
+        });
+
+        // Constant-time comparison using the dedicated verifyExternalOtpCode utility
+        const isValid = verifyExternalOtpCode(otp.salt, code, otp.codeHash);
+
+        if (isValid) {
+          // Mark this OTP and all other pending OTPs for this email as consumed to prevent reuse
+          await tx.externalAuthOtp.updateMany({
+            where: {
+              email,
+              collegeId: effectiveCollegeId,
+              consumedAt: null,
+            },
+            data: { consumedAt: now },
+          });
+
+          return { status: 'OK', hostCollegeId: otp.collegeId };
+        }
+      }
     }
 
-    // Check attempt limit before incrementing
-    if (otp.attempts >= otp.maxAttempts) {
+    // 2. Idempotency fallback: If not matched in active OTPs, check if this exact code
+    // was already verified and consumed within the last 2 minutes (e.g. double-click,
+    // client retry, or form re-submission).
+    const recentConsumedList = await tx.externalAuthOtp.findMany({
+      where: {
+        email,
+        collegeId: effectiveCollegeId,
+        consumedAt: { gte: new Date(now.getTime() - 2 * 60 * 1000) },
+      },
+      orderBy: { consumedAt: 'desc' },
+      take: 5,
+    });
+
+    for (const recent of recentConsumedList) {
+      const isRecentMatch = verifyExternalOtpCode(recent.salt, code, recent.codeHash);
+      if (isRecentMatch) {
+        return { status: 'OK', hostCollegeId: recent.collegeId };
+      }
+    }
+
+    // Check if attempts were exhausted on any candidate OTP
+    const isExhausted = activeOtps.some((o) => o.attempts >= o.maxAttempts);
+    if (isExhausted) {
       return { status: 'EXHAUSTED' };
     }
 
-    // Increment attempts first (record the attempt regardless of correctness)
-    await tx.externalAuthOtp.update({
-      where: { id: otp.id },
-      data: { attempts: { increment: 1 } },
-    });
-
-    // Constant-time comparison using the dedicated verifyExternalOtpCode utility
-    const isValid = verifyExternalOtpCode(otp.salt, code, otp.codeHash);
-
-    if (!isValid) {
-      return { status: 'INVALID' };
-    }
-
-    // Mark OTP as consumed — prevents replay
-    await tx.externalAuthOtp.update({
-      where: { id: otp.id },
-      data: { consumedAt: now },
-    });
-
-    return { status: 'OK', hostCollegeId: otp.collegeId };
+    return { status: 'INVALID' };
   });
 
   if (result.status === 'NOT_FOUND' || result.status === 'INVALID') {
@@ -305,12 +373,83 @@ exports.verifyExternalOtp = asyncHandler(async (req, res) => {
     throw new AppError('Too many attempts. Please request a new code.', 429);
   }
 
-  // Issue external JWT bound to verified email + hostCollegeId
-  const token = issueExternalToken(email, result.hostCollegeId);
+  // Upsert or update ExternalParticipant in database with profile details if provided
+  const participant = await withTenant(result.hostCollegeId, async (tx) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = await tx.externalParticipant.findFirst({
+      where: { collegeId: result.hostCollegeId, email: normalizedEmail },
+    });
+
+    const resolvedInst = (institutionName || collegeName || '').trim() || null;
+    const resolvedPhone = (phone || '').trim() || null;
+    const resolvedRoll = (rollNumber || '').trim() || null;
+    const resolvedDept = (department || '').trim() || null;
+    const resolvedGender = (gender || '').trim() || null;
+    const resolvedYear = (yearOfStudy || '').trim() || null;
+    const resolvedName = (name || '').trim() || (existing ? existing.name : normalizedEmail.split('@')[0]);
+
+    if (!existing) {
+      return await tx.externalParticipant.create({
+        data: {
+          collegeId: result.hostCollegeId,
+          email: normalizedEmail,
+          name: resolvedName,
+          phone: resolvedPhone,
+          institutionName: resolvedInst,
+          rollNumber: resolvedRoll,
+          department: resolvedDept,
+          gender: resolvedGender,
+          yearOfStudy: resolvedYear,
+          isEmailVerified: true,
+        },
+      });
+    } else {
+      return await tx.externalParticipant.update({
+        where: { id: existing.id },
+        data: {
+          isEmailVerified: true,
+          name: (name || '').trim() || existing.name,
+          ...(resolvedPhone ? { phone: resolvedPhone } : {}),
+          ...(resolvedInst ? { institutionName: resolvedInst } : {}),
+          ...(resolvedRoll ? { rollNumber: resolvedRoll } : {}),
+          ...(resolvedDept ? { department: resolvedDept } : {}),
+          ...(resolvedGender ? { gender: resolvedGender } : {}),
+          ...(resolvedYear ? { yearOfStudy: resolvedYear } : {}),
+        },
+      });
+    }
+  });
+
+  // Issue external JWT bound to verified participant + hostCollegeId
+  const token = issueExternalToken(email, result.hostCollegeId, participant);
+
+  // Set HTTP-only cookie for session persistence across refreshes & navigation
+  res.cookie('token', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    path: '/',
+  });
 
   return res.status(200).json({
     success: true,
     token,
+    user: {
+      id: participant.id,
+      userId: participant.id,
+      name: participant.name,
+      email: participant.email,
+      role: 'EXTERNAL',
+      phone: participant.phone,
+      institutionName: participant.institutionName,
+      collegeName: participant.institutionName,
+      rollNumber: participant.rollNumber,
+      department: participant.department,
+      gender: participant.gender,
+      yearOfStudy: participant.yearOfStudy,
+      collegeId: participant.collegeId,
+    },
   });
 });
 
@@ -341,7 +480,17 @@ exports.registerExternalParticipant = asyncHandler(async (req, res) => {
   const { eventId } = req.params;
   validateUUID(eventId, 'event ID');
 
-  const { name, phone, institutionName, formAnswers } = req.body;
+  const {
+    name,
+    phone,
+    institutionName,
+    collegeName,
+    rollNumber,
+    department,
+    gender,
+    yearOfStudy,
+    formAnswers,
+  } = req.body;
 
   const registration = await withTenant(effectiveCollegeId, async (tx) => {
     // 1. Load and validate event (re-validates eligibility at registration time)
@@ -386,7 +535,7 @@ exports.registerExternalParticipant = asyncHandler(async (req, res) => {
     if (event.status === 'COMPLETED') {
       throw new AppError('Cannot register for a past event', 400);
     }
-    if (event.visibility !== 'PUBLIC') {
+    if (event.visibility !== 'PUBLIC' && !req.collegeId) {
       throw new AppError('External registration is only available for public events', 403);
     }
     if (event.registrationMode !== 'INTERNAL') {
@@ -399,8 +548,8 @@ exports.registerExternalParticipant = asyncHandler(async (req, res) => {
     // 2. Validate custom form answers if applicable
     let validatedAnswers = null;
     const body = req.body || {};
+    const answers = body.formAnswers || {};
     if (event.customFormDefinition && Array.isArray(event.customFormDefinition.fields)) {
-      const answers = body.formAnswers || {};
       validatedAnswers = {};
       for (const field of event.customFormDefinition.fields) {
         const fieldKey = field.id || field.name;
@@ -422,9 +571,87 @@ exports.registerExternalParticipant = asyncHandler(async (req, res) => {
           validatedAnswers[fieldKey] = val;
         }
       }
-    } else if (formAnswers) {
-      validatedAnswers = formAnswers;
+    } else if (body.formAnswers) {
+      validatedAnswers = { ...answers };
     }
+
+    // Handle team registration validation & payload preservation
+    const teamSettings = event.customFormDefinition?.teamSettings;
+    if (teamSettings && teamSettings.enabled) {
+      if (answers.isTeamRegistration) {
+        const teamName = typeof answers.teamName === 'string' ? answers.teamName.trim() : '';
+        if (!teamName) {
+          throw new AppError('Team name is required', 400);
+        }
+        const minSize = teamSettings.minTeamSize || 2;
+        const maxSize = teamSettings.maxTeamSize || 10;
+        const teamMembers = Array.isArray(answers.teamMembers) ? answers.teamMembers : [];
+        const teamSize = Number(answers.teamSize || (teamMembers.length + 1));
+        if (isNaN(teamSize) || teamSize < minSize || teamSize > maxSize) {
+          throw new AppError(`Team size must be between ${minSize} and ${maxSize} members`, 400);
+        }
+
+        const memberEmails = new Set();
+        const leaderEmail = (req.externalUser?.email || '').toLowerCase().trim();
+        if (leaderEmail) memberEmails.add(leaderEmail);
+
+        for (let i = 0; i < teamMembers.length; i++) {
+          const m = teamMembers[i];
+          if (!m || !m.name || !m.name.trim()) {
+            throw new AppError(`Teammate #${i + 2} name is required`, 400);
+          }
+          if (!m || !m.email || !m.email.trim()) {
+            throw new AppError(`Teammate #${i + 2} email is required`, 400);
+          }
+          const mEmail = m.email.toLowerCase().trim();
+          if (memberEmails.has(mEmail)) {
+            throw new AppError(`Duplicate email "${mEmail}" found in team members`, 400);
+          }
+          memberEmails.add(mEmail);
+        }
+
+        if (!validatedAnswers) validatedAnswers = {};
+        validatedAnswers.isTeamRegistration = true;
+        validatedAnswers.teamName = teamName;
+        validatedAnswers.teamSize = teamSize;
+        validatedAnswers.teamLeader = answers.teamLeader || {
+          name: body.name || 'Participant',
+          email: req.externalUser?.email || '',
+          phone: body.phone || null,
+          institutionName: body.institutionName || body.collegeName || null,
+          rollNumber: body.rollNumber || null,
+          department: body.department || null,
+          gender: body.gender || null,
+          yearOfStudy: body.yearOfStudy || null,
+        };
+        validatedAnswers.teamMembers = teamMembers;
+      } else {
+        // Individual registration allowed when teamSettings.allowIndividual !== false
+        if (teamSettings.allowIndividual === false && (teamSettings.minTeamSize || 2) > 1) {
+          throw new AppError('This event requires team registration. Please provide your team details.', 400);
+        }
+        if (!validatedAnswers) validatedAnswers = {};
+        validatedAnswers.isTeamRegistration = false;
+      }
+    } else if (answers.isTeamRegistration) {
+      if (!validatedAnswers) validatedAnswers = {};
+      validatedAnswers.isTeamRegistration = true;
+      validatedAnswers.teamName = answers.teamName;
+      validatedAnswers.teamSize = answers.teamSize;
+      validatedAnswers.teamLeader = answers.teamLeader;
+      validatedAnswers.teamMembers = answers.teamMembers;
+    }
+
+    if (!validatedAnswers) validatedAnswers = {};
+    validatedAnswers.rollNumber = rollNumber || null;
+    validatedAnswers.name = name;
+    validatedAnswers.email = normalizedEmail;
+    validatedAnswers.phone = phone || null;
+    validatedAnswers.department = department || null;
+    validatedAnswers.gender = gender || null;
+    validatedAnswers.yearOfStudy = yearOfStudy || null;
+    validatedAnswers.institutionName = institutionName || collegeName || null;
+    validatedAnswers.collegeName = institutionName || collegeName || null;
 
     // 3. Upsert ExternalParticipant (scoped to req.collegeId by RLS context)
     let participant;
@@ -442,7 +669,11 @@ exports.registerExternalParticipant = asyncHandler(async (req, res) => {
             email: normalizedEmail,
             name,
             phone: phone || null,
-            institutionName: institutionName || null,
+            institutionName: institutionName || collegeName || null,
+            rollNumber: rollNumber || null,
+            department: department || null,
+            gender: gender || null,
+            yearOfStudy: yearOfStudy || null,
             isEmailVerified: true,
           },
         });
@@ -459,7 +690,16 @@ exports.registerExternalParticipant = asyncHandler(async (req, res) => {
           // Update identity fields since we now have the existing record
           participant = await tx.externalParticipant.update({
             where: { id: participant.id },
-            data: { isEmailVerified: true, name, phone: phone || null, institutionName: institutionName || null },
+            data: {
+              isEmailVerified: true,
+              name: name || participant.name,
+              phone: phone || participant.phone || null,
+              institutionName: institutionName || collegeName || participant.institutionName || null,
+              rollNumber: rollNumber || participant.rollNumber || null,
+              department: department || participant.department || null,
+              gender: gender || participant.gender || null,
+              yearOfStudy: yearOfStudy || participant.yearOfStudy || null,
+            },
           });
         } else {
           throw createErr;
@@ -469,11 +709,28 @@ exports.registerExternalParticipant = asyncHandler(async (req, res) => {
       // Update identity fields on existing participant
       participant = await tx.externalParticipant.update({
         where: { id: participant.id },
-        data: { isEmailVerified: true, name, phone: phone || null, institutionName: institutionName || null },
+        data: {
+          isEmailVerified: true,
+          name: name || participant.name,
+          phone: phone || participant.phone || null,
+          institutionName: institutionName || collegeName || participant.institutionName || null,
+          rollNumber: rollNumber || participant.rollNumber || null,
+          department: department || participant.department || null,
+          gender: gender || participant.gender || null,
+          yearOfStudy: yearOfStudy || participant.yearOfStudy || null,
+        },
       });
     }
 
     // 4. Pre-check duplicate registration (application-level fast path)
+    await assertNoDuplicateParticipants(
+      tx,
+      effectiveCollegeId,
+      eventId,
+      normalizedEmail,
+      answers?.teamMembers || []
+    );
+
     const existing = await tx.eventRegistration.findFirst({
       where: { externalParticipantId: participant.id, eventId },
     });
@@ -491,10 +748,14 @@ exports.registerExternalParticipant = asyncHandler(async (req, res) => {
           participantType: 'EXTERNAL',
           externalParticipantId: participant.id,
           homeCollegeId: null,
-          participantName: name,                        // snapshot from submitted body
+          participantName: name || participant.name,                        // snapshot from submitted body or participant record
           participantEmail: normalizedEmail,            // snapshot from verified token
-          participantRollNumber: null,
-          participantCollegeName: institutionName || null,
+          participantRollNumber: rollNumber || participant.rollNumber || null,
+          participantCollegeName: institutionName || collegeName || participant.institutionName || null,
+          participantDepartment: department || participant.department || null,
+          participantGender: gender || participant.gender || null,
+          participantYearOfStudy: yearOfStudy || participant.yearOfStudy || null,
+          participantPhone: phone || participant.phone || null,
           isUserDeleted: false,
           registeredByRole: 'SELF',
           formAnswers: validatedAnswers,
@@ -561,6 +822,19 @@ exports.cancelExternalRegistration = asyncHandler(async (req, res) => {
       where: { externalParticipantId: participant.id, eventId, collegeId: effectiveCollegeId },
     });
     if (!registration) {
+      const membership = await findParticipantEventMembership(
+        tx,
+        effectiveCollegeId,
+        eventId,
+        null,
+        req.externalUser.email
+      );
+      if (membership.isTeamMember) {
+        throw new AppError(
+          `You are registered as a team member of "${membership.teamName}". Only the team leader (${membership.teamLeader?.name || 'Leader'}) can cancel the team registration.`,
+          403
+        );
+      }
       throw new AppError('Registration not found', 404);
     }
 
@@ -610,29 +884,36 @@ exports.getExternalRegistrationStatus = asyncHandler(async (req, res) => {
   validateUUID(eventId, 'event ID');
 
   const status = await withTenant(effectiveCollegeId, async (tx) => {
-    const participant = await tx.externalParticipant.findFirst({
-      where: { collegeId: effectiveCollegeId, email: req.externalUser.email },
-    });
-    if (!participant) {
-      return { isRegistered: false, registration: null };
-    }
-
-    const registration = await tx.eventRegistration.findFirst({
-      where: { externalParticipantId: participant.id, eventId, collegeId: effectiveCollegeId },
-      select: { id: true, eventId: true, registeredAt: true },
-    });
+    const membership = await findParticipantEventMembership(
+      tx,
+      effectiveCollegeId,
+      eventId,
+      null,
+      req.externalUser.email
+    );
 
     return {
-      isRegistered: Boolean(registration),
-      registration: registration
-        ? { id: registration.id, eventId: registration.eventId, registeredAt: registration.registeredAt }
+      isRegistered: membership.isRegistered,
+      isLeader: membership.isLeader,
+      isTeamMember: membership.isTeamMember,
+      isTeamRegistration: membership.isTeamRegistration,
+      teamName: membership.teamName,
+      teamSize: membership.teamSize,
+      teamLeader: membership.teamLeader,
+      teamMembers: membership.teamMembers,
+      myDetails: membership.myDetails || null,
+      registration: membership.registration
+        ? {
+            id: membership.registration.id,
+            eventId: membership.registration.eventId,
+            registeredAt: membership.registration.registeredAt,
+          }
         : null,
     };
   });
 
   return res.status(200).json({
     success: true,
-    isRegistered: status.isRegistered,
-    registration: status.registration,
+    ...status,
   });
 });

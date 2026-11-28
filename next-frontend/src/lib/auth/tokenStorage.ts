@@ -63,23 +63,54 @@ export function parseAndValidateToken(token: string | null): AuthUser | null {
       return null;
     }
 
-    const userId = decoded.userId || decoded.id;
-    if (!userId) return null;
-
     const isPlatform =
       decoded.type === 'platform' ||
       decoded.role === 'PLATFORM_ADMIN' ||
       decoded.role === 'PLATFORM_SUPER_ADMIN';
 
+    const isExternal = decoded.type === 'external' || decoded.role === 'EXTERNAL';
+
+    const rawUserId = decoded.userId || decoded.id;
+    const userId = rawUserId || (isExternal && decoded.email ? `ext_${decoded.email}` : null);
+    if (!userId) return null;
+
+    let cachedUser: Record<string, unknown> = {};
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const item =
+          window.localStorage.getItem('currentUser') ||
+          (isExternal ? window.localStorage.getItem('externalUser') : null);
+        if (item) cachedUser = JSON.parse(item);
+      } catch {
+        // ignore parse error
+      }
+    }
+
+    const effectiveRole: AuthUser['role'] = isExternal
+      ? 'EXTERNAL'
+      : (decoded.role as AuthUser['role']) || (isPlatform ? 'PLATFORM_ADMIN' : 'USER');
+
     return {
       id: String(userId),
       userId: String(userId),
-      role: (decoded.role as AuthUser['role']) || (isPlatform ? 'PLATFORM_ADMIN' : 'USER'),
-      email: decoded.email || '',
-      collegeId: decoded.collegeId ? String(decoded.collegeId) : undefined,
+      role: effectiveRole,
+      email: decoded.email || (cachedUser.email as string) || '',
+      collegeId: decoded.collegeId
+        ? String(decoded.collegeId)
+        : decoded.hostCollegeId
+        ? String(decoded.hostCollegeId)
+        : undefined,
       platformAdminId: decoded.platformAdminId ? String(decoded.platformAdminId) : undefined,
       isPlatformAdmin: isPlatform,
-      name: typeof decoded.name === 'string' ? decoded.name : undefined,
+      name: typeof decoded.name === 'string' ? decoded.name : (cachedUser.name as string | undefined),
+      phone: (cachedUser.phone as string) || undefined,
+      rollNumber: (cachedUser.rollNumber as string) || undefined,
+      gender: (cachedUser.gender as string) || undefined,
+      yearOfStudy: (cachedUser.yearOfStudy as string) || undefined,
+      institutionName:
+        (cachedUser.institutionName as string) || (cachedUser.collegeName as string) || undefined,
+      collegeName:
+        (cachedUser.collegeName as string) || (cachedUser.institutionName as string) || undefined,
     };
   } catch {
     return null;
@@ -104,7 +135,14 @@ export function setStoredAuth(token: string, userData?: Record<string, unknown> 
   }
 
   // Partition role-specific keys to eliminate collisions
-  if (decoded.isPlatformAdmin) {
+  if (decoded.role === 'EXTERNAL') {
+    window.localStorage.setItem('externalToken', token);
+    if (userData) {
+      window.localStorage.setItem('externalUser', JSON.stringify(userData));
+      setStoredExternalUser(userData as unknown as StoredExternalUser);
+    }
+    setStoredExternalToken(token);
+  } else if (decoded.isPlatformAdmin) {
     window.localStorage.setItem('platformToken', token);
     if (userData) window.localStorage.setItem('platformUser', JSON.stringify(userData));
   } else if (decoded.role === 'COLLEGE_ADMIN') {
@@ -136,26 +174,68 @@ export function clearStoredAuth(): void {
   for (const key of USER_KEYS) {
     window.localStorage.removeItem(key);
   }
+  clearStoredExternalToken();
+  clearStoredExternalUser();
 }
 
 const EXTERNAL_REGISTRATION_TOKEN_KEY = 'yuva_external_reg_token';
+const EXTERNAL_USER_KEY = 'yuva_external_user';
+
+export interface StoredExternalUser {
+  name: string;
+  email: string;
+  phone?: string;
+  institutionName?: string;
+  collegeName?: string;
+  rollNumber?: string;
+  department?: string;
+  gender?: string;
+  yearOfStudy?: string;
+}
 
 /**
- * Safe session storage reader for temporary external participant tokens.
- * Scoped to sessionStorage so it stays isolated from persistent student/manager logins
- * and automatically clears when the tab/browser is closed.
+ * Safe storage reader for external participant tokens.
+ * Checks sessionStorage first, then localStorage fallback.
  */
 export function getStoredExternalToken(): string | null {
-  if (typeof window === 'undefined' || !window.sessionStorage) return null;
-  return window.sessionStorage.getItem(EXTERNAL_REGISTRATION_TOKEN_KEY);
+  if (typeof window === 'undefined') return null;
+  return (
+    (window.sessionStorage && window.sessionStorage.getItem(EXTERNAL_REGISTRATION_TOKEN_KEY)) ||
+    (window.localStorage && window.localStorage.getItem(EXTERNAL_REGISTRATION_TOKEN_KEY)) ||
+    null
+  );
 }
 
 export function setStoredExternalToken(token: string): void {
-  if (typeof window === 'undefined' || !window.sessionStorage) return;
-  window.sessionStorage.setItem(EXTERNAL_REGISTRATION_TOKEN_KEY, token);
+  if (typeof window === 'undefined') return;
+  if (window.sessionStorage) window.sessionStorage.setItem(EXTERNAL_REGISTRATION_TOKEN_KEY, token);
+  if (window.localStorage) window.localStorage.setItem(EXTERNAL_REGISTRATION_TOKEN_KEY, token);
 }
 
 export function clearStoredExternalToken(): void {
-  if (typeof window === 'undefined' || !window.sessionStorage) return;
-  window.sessionStorage.removeItem(EXTERNAL_REGISTRATION_TOKEN_KEY);
+  if (typeof window === 'undefined') return;
+  if (window.sessionStorage) window.sessionStorage.removeItem(EXTERNAL_REGISTRATION_TOKEN_KEY);
+  if (window.localStorage) window.localStorage.removeItem(EXTERNAL_REGISTRATION_TOKEN_KEY);
+  clearStoredExternalUser();
+}
+
+export function getStoredExternalUser(): StoredExternalUser | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  const raw = window.localStorage.getItem(EXTERNAL_USER_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as StoredExternalUser;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredExternalUser(user: StoredExternalUser): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  window.localStorage.setItem(EXTERNAL_USER_KEY, JSON.stringify(user));
+}
+
+export function clearStoredExternalUser(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  window.localStorage.removeItem(EXTERNAL_USER_KEY);
 }

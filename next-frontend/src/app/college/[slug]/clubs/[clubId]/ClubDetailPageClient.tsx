@@ -157,38 +157,23 @@ export function ClubDetailPageClient({ slug, clubId }: ClubDetailPageClientProps
                     <h1 className="font-campus mt-3 text-5xl uppercase leading-[0.95] tracking-wide text-[var(--text-primary)] sm:text-6xl">
                       {club.name}
                     </h1>
+                  </div>
+                </div>
 
-                    {typeof memberCount === 'number' && (
-                      <p className="mt-3 text-sm font-bold text-[var(--text-secondary)]">
-                        {memberCount} active campus members
-                      </p>
-                    )}
-
-                    {/* Mobile Cover Card */}
-                    {coverUrl && (
-                      <div className="relative mt-6 aspect-[16/9] w-full overflow-hidden rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] shadow-brutal-sm lg:hidden">
-                        <img
-                          src={coverUrl}
-                          alt={`${club.name} cover`}
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    )}
-
-                    {/* About The Club Box (Decreased width for compact readability) */}
-                    <div className="mt-6 max-w-xl rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] p-6 sm:p-7 shadow-brutal-xs space-y-5">
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--accent-strong)]">
-                          About the club
-                        </p>
-                        <h2 className="font-display mt-1 text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)]">
-                          The story behind {club.name}
-                        </h2>
-                        <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)] whitespace-pre-line sm:text-base">
-                          {club.description ||
-                            'This club brings students together around shared interests, hands-on learning, and campus leadership.'}
-                        </p>
-                      </div>
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`px-4 py-2 rounded-full border text-xs font-bold ${
+                      isDark
+                        ? 'bg-white/5 border-white/10 text-gray-300'
+                        : 'bg-slate-100 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {(club._count?.members ?? club.membersCount ?? club.memberCount ?? 0) === 1
+                      ? '1 Member'
+                      : `${club._count?.members ?? club.membersCount ?? club.memberCount ?? 0} Members`}
+                  </span>
+                </div>
+              </div>
 
                       {/* Academic Affiliation */}
                       {departments.length > 0 && (

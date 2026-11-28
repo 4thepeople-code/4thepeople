@@ -26,6 +26,7 @@ import {
 } from '@/lib/api/events';
 import { externalCheckout, externalVerifyPayment } from '@/lib/api/payment';
 import { launchPaymentCheckout } from '@/lib/payment/paymentSdk';
+import { getStoredExternalUser } from '@/lib/auth/tokenStorage';
 import type { Event } from '@/types/models';
 
 export interface ExternalGuestRegistrationDialogProps {
@@ -51,6 +52,10 @@ export function ExternalGuestRegistrationDialog({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [institutionName, setInstitutionName] = useState('');
+  const [rollNumber, setRollNumber] = useState('');
+  const [department, setDepartment] = useState('');
+  const [gender, setGender] = useState('');
+  const [yearOfStudy, setYearOfStudy] = useState('');
   const [formAnswers, setFormAnswers] = useState<Record<string, unknown>>({});
 
   // OTP State (6 separate digit boxes)
@@ -64,9 +69,22 @@ export function ExternalGuestRegistrationDialog({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{ id: string; eventId: string; registeredAt: string } | null>(null);
 
-  // Reset state when dialog is opened or closed
+  // Reset state when dialog is opened or closed, prefill with stored profile if present
   useEffect(() => {
     if (isOpen) {
+      const stored = getStoredExternalUser();
+      if (stored) {
+        if (stored.name) setName(stored.name);
+        if (stored.email) setEmail(stored.email);
+        if (stored.phone) setPhone(stored.phone);
+        if (stored.institutionName || stored.collegeName) {
+          setInstitutionName(stored.institutionName || stored.collegeName || '');
+        }
+        if (stored.rollNumber) setRollNumber(stored.rollNumber);
+        if (stored.department) setDepartment(stored.department);
+        if (stored.gender) setGender(stored.gender);
+        if (stored.yearOfStudy) setYearOfStudy(stored.yearOfStudy);
+      }
       setStep('DETAILS');
       setErrorMessage(null);
       setOtpDigits(['', '', '', '', '', '']);
@@ -97,8 +115,25 @@ export function ExternalGuestRegistrationDialog({
   // Validation for Step 1
   const validateDetails = (): boolean => {
     setErrorMessage(null);
+
+    if (event.registrationDeadline && new Date() > new Date(event.registrationDeadline)) {
+      setErrorMessage('Registration deadline has passed for this event.');
+      return false;
+    }
+
     const trimmedEmail = email.trim().toLowerCase();
     const trimmedName = name.trim();
+    const trimmedRoll = rollNumber.trim();
+    const trimmedDept = department.trim();
+    const trimmedGender = gender.trim();
+    const trimmedYear = yearOfStudy.trim();
+    const trimmedInst = institutionName.trim();
+    const trimmedPhone = phone.trim();
+
+    if (!trimmedName || trimmedName.length < 2) {
+      setErrorMessage('Please enter your full name (at least 2 characters).');
+      return false;
+    }
 
     if (!trimmedEmail) {
       setErrorMessage('Please enter your email address.');
@@ -110,8 +145,33 @@ export function ExternalGuestRegistrationDialog({
       return false;
     }
 
-    if (!trimmedName || trimmedName.length < 2) {
-      setErrorMessage('Please enter your full name (at least 2 characters).');
+    if (!trimmedRoll) {
+      setErrorMessage('Please enter your roll number / student ID.');
+      return false;
+    }
+
+    if (!trimmedDept) {
+      setErrorMessage('Please enter your department.');
+      return false;
+    }
+
+    if (!trimmedGender) {
+      setErrorMessage('Please select your gender.');
+      return false;
+    }
+
+    if (!trimmedYear) {
+      setErrorMessage('Please select your year of study.');
+      return false;
+    }
+
+    if (!trimmedPhone || trimmedPhone.replace(/\D/g, '').length < 10) {
+      setErrorMessage('Please enter a valid 10-digit phone number.');
+      return false;
+    }
+
+    if (!trimmedInst) {
+      setErrorMessage('Please enter your college / institution name.');
       return false;
     }
 
@@ -220,6 +280,7 @@ export function ExternalGuestRegistrationDialog({
   // Step 2 -> Verify OTP and complete registration
   const handleVerifyAndRegister = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isVerifying) return;
     const fullCode = otpDigits.join('');
     if (fullCode.length !== 6) {
       setErrorMessage('Please enter the complete 6-digit verification code.');
@@ -232,14 +293,29 @@ export function ExternalGuestRegistrationDialog({
 
       // 1. Verify OTP and obtain external JWT
       const verifyRes = await verifyExternalOtp(email.trim().toLowerCase(), fullCode, event.id);
-      const token = verifyRes.token;
+      const token = verifyRes.token || (verifyRes as unknown as { data?: { token?: string } })?.data?.token;
 
       // 2. Complete registration using the external JWT
       const input: ExternalRegisterInput = {
         name: name.trim(),
+        rollNumber: rollNumber.trim() || undefined,
+        email: email.trim().toLowerCase(),
+        department: department.trim() || undefined,
+        gender: gender.trim() || undefined,
+        yearOfStudy: yearOfStudy.trim() || undefined,
         phone: phone.trim() || undefined,
         institutionName: institutionName.trim() || undefined,
-        formAnswers: Object.keys(formAnswers).length > 0 ? formAnswers : undefined,
+        formAnswers: {
+          ...formAnswers,
+          rollNumber: rollNumber.trim() || undefined,
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          department: department.trim() || undefined,
+          gender: gender.trim() || undefined,
+          yearOfStudy: yearOfStudy.trim() || undefined,
+          phone: phone.trim() || undefined,
+          institutionName: institutionName.trim() || undefined,
+        },
       };
 
       if (event.isPaid) {
@@ -247,8 +323,24 @@ export function ExternalGuestRegistrationDialog({
           event.id,
           {
             name: name.trim(),
+            rollNumber: rollNumber.trim() || undefined,
+            email: email.trim().toLowerCase(),
+            department: department.trim() || undefined,
+            gender: gender.trim() || undefined,
+            yearOfStudy: yearOfStudy.trim() || undefined,
             phone: phone.trim() || undefined,
-            formAnswers: Object.keys(formAnswers).length > 0 ? formAnswers : undefined,
+            institutionName: institutionName.trim() || undefined,
+            formAnswers: {
+              ...formAnswers,
+              rollNumber: rollNumber.trim() || undefined,
+              name: name.trim(),
+              email: email.trim().toLowerCase(),
+              department: department.trim() || undefined,
+              gender: gender.trim() || undefined,
+              yearOfStudy: yearOfStudy.trim() || undefined,
+              phone: phone.trim() || undefined,
+              institutionName: institutionName.trim() || undefined,
+            },
             returnUrl: window.location.href,
           },
           token
@@ -458,12 +550,98 @@ export function ExternalGuestRegistrationDialog({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                    Phone Number <span className="text-[10px] text-slate-500 font-normal">(Optional)</span>
+                    Roll No / Student ID <span className="text-[#FF5733]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={rollNumber}
+                    onChange={(e) => setRollNumber(e.target.value)}
+                    placeholder="e.g. 21CS101"
+                    className={`w-full px-4 py-2.5 rounded-2xl border text-sm font-medium outline-none transition-all ${
+                      isDark
+                        ? 'bg-slate-950 border-white/10 focus:border-[#FF5733] text-white'
+                        : 'bg-white border-[#E2E0D5] focus:border-[#FF5733] text-[#0F172A]'
+                    }`}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Department <span className="text-[#FF5733]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    placeholder="e.g. Computer Science"
+                    className={`w-full px-4 py-2.5 rounded-2xl border text-sm font-medium outline-none transition-all ${
+                      isDark
+                        ? 'bg-slate-950 border-white/10 focus:border-[#FF5733] text-white'
+                        : 'bg-white border-[#E2E0D5] focus:border-[#FF5733] text-[#0F172A]'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Gender <span className="text-[#FF5733]">*</span>
+                  </label>
+                  <select
+                    required
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value)}
+                    className={`w-full px-4 py-2.5 rounded-2xl border text-sm font-medium outline-none transition-all ${
+                      isDark
+                        ? 'bg-slate-950 border-white/10 focus:border-[#FF5733] text-white'
+                        : 'bg-white border-[#E2E0D5] focus:border-[#FF5733] text-[#0F172A]'
+                    }`}
+                  >
+                    <option value="">Select Gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                    <option value="Prefer not to say">Prefer not to say</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Year of Study <span className="text-[#FF5733]">*</span>
+                  </label>
+                  <select
+                    required
+                    value={yearOfStudy}
+                    onChange={(e) => setYearOfStudy(e.target.value)}
+                    className={`w-full px-4 py-2.5 rounded-2xl border text-sm font-medium outline-none transition-all ${
+                      isDark
+                        ? 'bg-slate-950 border-white/10 focus:border-[#FF5733] text-white'
+                        : 'bg-white border-[#E2E0D5] focus:border-[#FF5733] text-[#0F172A]'
+                    }`}
+                  >
+                    <option value="">Select Year</option>
+                    <option value="1st Year">1st Year</option>
+                    <option value="2nd Year">2nd Year</option>
+                    <option value="3rd Year">3rd Year</option>
+                    <option value="4th Year">4th Year</option>
+                    <option value="Post Graduate">Post Graduate</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Phone Number <span className="text-[#FF5733]">*</span>
                   </label>
                   <div className="relative">
                     <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
                       type="tel"
+                      required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+91 9876543210"
@@ -478,15 +656,16 @@ export function ExternalGuestRegistrationDialog({
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                    Institution / Org <span className="text-[10px] text-slate-500 font-normal">(Optional)</span>
+                    College / Institution <span className="text-[#FF5733]">*</span>
                   </label>
                   <div className="relative">
                     <Building className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
                       type="text"
+                      required
                       value={institutionName}
                       onChange={(e) => setInstitutionName(e.target.value)}
-                      placeholder="University / Company"
+                      placeholder="University / College"
                       className={`w-full pl-10 pr-4 py-2.5 rounded-2xl border text-sm font-medium outline-none transition-all ${
                         isDark
                           ? 'bg-slate-950 border-white/10 focus:border-[#FF5733] text-white'

@@ -251,6 +251,9 @@ exports.uploadStudentRoster = asyncHandler(async (req, res) => {
         email = `${rollNumber.toLowerCase()}@student.local`;
       }
 
+      // Resolve section
+      const section = (item.section || item.sec || '').toString().trim().toUpperCase() || null;
+
       // Check if student exists
       const existingUser = await tx.user.findFirst({
         where: { collegeId: req.collegeId, rollNumber },
@@ -270,6 +273,7 @@ exports.uploadStudentRoster = asyncHandler(async (req, res) => {
             email,
             departmentId,
             admissionYear,
+            section: section || existingUser.section,
           },
         });
         updated++;
@@ -283,6 +287,7 @@ exports.uploadStudentRoster = asyncHandler(async (req, res) => {
             rollNumber,
             departmentId,
             admissionYear,
+            section,
             role: 'USER',
             isActive: false,
             passwordHash: null,
@@ -335,12 +340,36 @@ exports.requestActivation = asyncHandler(async (req, res) => {
 
   await withTenant(req.collegeId, async (tx) => {
     // 1. Locate student
-    const user = await tx.user.findFirst({
+    let user = await tx.user.findFirst({
       where: { collegeId: req.collegeId, rollNumber: normalizedRoll },
       select: { id: true, name: true, email: true, isActive: true, claimedAt: true },
     });
 
-    if (!user || user.isActive || user.claimedAt) {
+    // If student record not pre-provisioned via roster, auto-provision if college has studentEmailDomain
+    if (!user) {
+      const college = await tx.college.findUnique({
+        where: { id: req.collegeId },
+        select: { studentEmailDomain: true },
+      });
+
+      if (college && college.studentEmailDomain) {
+        const studentEmail = `${normalizedRoll.toLowerCase()}@${college.studentEmailDomain.toLowerCase()}`;
+        user = await tx.user.create({
+          data: {
+            collegeId: req.collegeId,
+            name: normalizedRoll,
+            email: studentEmail,
+            rollNumber: normalizedRoll,
+            role: 'USER',
+            isActive: false,
+            passwordHash: null,
+          },
+          select: { id: true, name: true, email: true, isActive: true, claimedAt: true },
+        });
+      }
+    }
+
+    if (!user) {
       await bcrypt.hash('dummy_constant_time_pad_work_factor', 10);
       return;
     }
@@ -426,7 +455,17 @@ exports.confirmActivation = asyncHandler(async (req, res) => {
     throw new AppError('College tenant context required', 400);
   }
 
-  const { rollNumber, code, password } = req.body;
+  const {
+    rollNumber,
+    code,
+    password,
+    name,
+    phone,
+    gender,
+    yearOfStudy,
+    departmentId,
+    department,
+  } = req.body;
   if (!rollNumber || !code || !password) {
     throw new AppError('Roll number, verification code, and password are required', 400);
   }
@@ -449,7 +488,7 @@ exports.confirmActivation = asyncHandler(async (req, res) => {
         where: { collegeId: req.collegeId, rollNumber: normalizedRoll },
         select: { id: true, email: true, isActive: true, claimedAt: true },
       });
-      if (!user || user.isActive || user.claimedAt) {
+      if (!user) {
         return { success: false, reason: 'ACCOUNT_UNAVAILABLE' };
       }
 
@@ -525,17 +564,51 @@ exports.confirmActivation = asyncHandler(async (req, res) => {
         return { success: false, reason: 'EXPIRED_DURING_EXECUTION' };
       }
 
-      // Step B: Activate user account
+      // Step B: Resolve optional department reference
+      let effectiveDeptId = null;
+      const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+      if (departmentId && uuidRegex.test(departmentId)) {
+        effectiveDeptId = departmentId;
+      } else if (department || departmentId) {
+        const deptSearch = (department || departmentId).trim();
+        const foundDept = await tx.department.findFirst({
+          where: {
+            collegeId: req.collegeId,
+            OR: [
+              { name: { equals: deptSearch, mode: 'insensitive' } },
+              { shortCode: { equals: deptSearch, mode: 'insensitive' } },
+            ],
+          },
+          select: { id: true },
+        });
+        if (foundDept) {
+          effectiveDeptId = foundDept.id;
+        }
+      }
+
+      const cleanPhone = phone && typeof phone === 'string' && phone.trim() ? phone.trim() : null;
+      const cleanGender = gender && typeof gender === 'string' && gender.trim() ? gender.trim() : null;
+      const cleanYear = yearOfStudy && typeof yearOfStudy === 'string' && yearOfStudy.trim() ? yearOfStudy.trim() : null;
+      const cleanSection = req.body.section && typeof req.body.section === 'string' && req.body.section.trim() ? req.body.section.trim().toUpperCase() : null;
+      const cleanName = name && typeof name === 'string' && name.trim() ? name.trim() : null;
+
+      // Step C: Activate user account and persist profile details
       const [activatedUser] = await tx.$queryRaw`
         UPDATE users
         SET password_hash = ${hashedPassword},
             is_active = true,
-            claimed_at = clock_timestamp()
+            claimed_at = clock_timestamp(),
+            phone = COALESCE(${cleanPhone}, phone),
+            gender = COALESCE(${cleanGender}, gender),
+            year_of_study = COALESCE(${cleanYear}, year_of_study),
+            section = COALESCE(${cleanSection}, section),
+            department_id = COALESCE(${effectiveDeptId}::uuid, department_id),
+            name = COALESCE(${cleanName}, name)
         WHERE id = ${user.id}::uuid
           AND college_id = ${req.collegeId}::uuid
           AND is_active = false
           AND claimed_at IS NULL
-        RETURNING id, name, email, role, roll_number AS "rollNumber";
+        RETURNING id, name, email, role, roll_number AS "rollNumber", phone, gender, year_of_study AS "yearOfStudy", section, department_id AS "departmentId";
       `;
 
       // BRANCH 4: FAILED USER UPDATE -> MANDATORY ROLLBACK!
@@ -633,6 +706,13 @@ exports.studentLogin = asyncHandler(async (req, res) => {
         passwordHash: true,
         role: true,
         isActive: true,
+        phone: true,
+        gender: true,
+        yearOfStudy: true,
+        section: true,
+        departmentId: true,
+        department: { select: { id: true, name: true, shortCode: true } },
+        college: { select: { id: true, name: true, slug: true } },
       },
     });
   });
@@ -662,6 +742,7 @@ exports.studentLogin = asyncHandler(async (req, res) => {
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    path: '/',
   });
 
   res.status(200).json({
@@ -674,6 +755,14 @@ exports.studentLogin = asyncHandler(async (req, res) => {
       email: user.email,
       rollNumber: user.rollNumber,
       role: user.role,
+      phone: user.phone,
+      gender: user.gender,
+      yearOfStudy: user.yearOfStudy,
+      section: user.section,
+      departmentId: user.departmentId,
+      department: user.department,
+      college: user.college,
+      collegeId: user.collegeId,
     },
   });
 });

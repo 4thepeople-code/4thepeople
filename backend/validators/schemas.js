@@ -83,8 +83,17 @@ const createEventBody = z.object({
   is_paid: z.boolean().optional(),
   fee: z.number().int().min(0, 'Fee must be a non-negative integer').default(0).optional(),
   currency: z.string().trim().toUpperCase().default('INR').optional(),
+  registrationDeadline: z.coerce.date().nullable().optional(),
+  customFormDefinition: z.any().nullable().optional(),
 }).refine((value) => !value.endAt || value.endAt > value.startAt, {
   message: 'endAt must be after startAt', path: ['endAt'],
+}).refine((value) => {
+  if (value.registrationDeadline && value.startAt && value.registrationDeadline > value.startAt) {
+    return false;
+  }
+  return true;
+}, {
+  message: 'registrationDeadline cannot be after startAt', path: ['registrationDeadline'],
 }).refine((value) => {
   const isPaid = Boolean(value.isPaid || value.is_paid);
   if (isPaid) {
@@ -108,7 +117,17 @@ const updateEventBody = z.object({
   is_paid: z.boolean().optional(),
   fee: z.number().int().min(0, 'Fee must be a non-negative integer').optional(),
   currency: z.string().trim().toUpperCase().optional(),
+  registrationDeadline: z.coerce.date().nullable().optional(),
+  customFormDefinition: z.any().nullable().optional(),
 }).refine((value) => Object.keys(value).length > 0, 'At least one event field is required')
+  .refine((value) => {
+    if (value.registrationDeadline && value.startAt && value.registrationDeadline > value.startAt) {
+      return false;
+    }
+    return true;
+  }, {
+    message: 'registrationDeadline cannot be after startAt', path: ['registrationDeadline'],
+  })
   .refine((value) => {
     const isPaid = value.isPaid !== undefined ? value.isPaid : value.is_paid;
     if (isPaid === true && value.fee !== undefined) {
@@ -128,20 +147,48 @@ const attendeeQuery = z.object({
 // External participant OTP and registration schemas (Phase 3)
 const externalOtpRequestBody = z.object({
   email: email,
-  eventId: uuid,
+  eventId: uuid.optional(),
 });
 
 const externalOtpVerifyBody = z.object({
   email: email,
   code: z.string().regex(/^\d{6}$/, 'Code must be exactly 6 digits'),
   eventId: uuid.optional(),
+  name: z.string().trim().min(1).max(100).optional(),
+  phone: z.string().trim().max(20).optional().nullable(),
+  institutionName: z.string().trim().max(200).optional().nullable(),
+  collegeName: z.string().trim().max(200).optional().nullable(),
+  rollNumber: z.string().trim().max(50).optional().nullable(),
+  department: z.string().trim().max(100).optional().nullable(),
+  gender: z.string().trim().max(50).optional().nullable(),
+  yearOfStudy: z.string().trim().max(50).optional().nullable(),
 });
 
 const externalRegisterBody = z.object({
   name: z.string().trim().min(1, 'Name is required').max(100),
-  phone: z.string().trim().max(20).optional().nullable(),
+  rollNumber: z.string().trim().max(50).optional().nullable(),
+  email: z.string().trim().email().optional().nullable(),
+  department: z.string().trim().max(100).optional().nullable(),
+  gender: z.string().trim().max(50).optional().nullable(),
+  yearOfStudy: z.string().trim().max(50).optional().nullable(),
   institutionName: z.string().trim().max(200).optional().nullable(),
+  collegeName: z.string().trim().max(200).optional().nullable(),
+  phone: z.string().trim().max(20).optional().nullable(),
   formAnswers: z.record(z.unknown()).optional().nullable(),
+});
+
+const studentEventRegistrationBody = z.object({
+  rollNumber: z.string().trim().max(50).optional().nullable(),
+  name: z.string().trim().max(100).optional().nullable(),
+  email: z.string().trim().email().optional().nullable(),
+  department: z.string().trim().max(100).optional().nullable(),
+  gender: z.string().trim().max(50).optional().nullable(),
+  yearOfStudy: z.string().trim().max(50).optional().nullable(),
+  institutionName: z.string().trim().max(200).optional().nullable(),
+  collegeName: z.string().trim().max(200).optional().nullable(),
+  phone: z.string().trim().max(20).optional().nullable(),
+  formAnswers: z.record(z.unknown()).optional().nullable(),
+  answers: z.record(z.unknown()).optional().nullable(),
 });
 
 module.exports = {
@@ -149,6 +196,6 @@ module.exports = {
   loginBody, forgotPasswordBody, resetPasswordBody, deletionVerificationBody, adminRegisterBody, managerInviteBody,
   createClubBody, updateClubBody, createDepartmentBody, updateDepartmentBody, clubIdsBody, departmentIdsBody,
   membershipBody, existingManagerBody, acceptInviteBody, createEventBody, updateEventBody, attendeeQuery,
-  externalOtpRequestBody, externalOtpVerifyBody, externalRegisterBody,
+  externalOtpRequestBody, externalOtpVerifyBody, externalRegisterBody, studentEventRegistrationBody,
   publicIdParams: z.object({ eventId: uuid, publicId: z.string().min(1).max(500) }),
 };

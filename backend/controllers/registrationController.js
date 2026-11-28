@@ -1,6 +1,7 @@
 const { withTenant } = require('../config/db');
 const asyncHandler = require('../utils/asyncHandler');
 const { AppError } = require('../middleware/errorHandler');
+const { assertNoDuplicateParticipants, findParticipantEventMembership } = require('../utils/teamUtils');
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -89,8 +90,9 @@ exports.registerForEvent = asyncHandler(async (req, res) => {
     // 2. Validate custom form answers if form definition exists
     const body = req.body || {};
     let validatedAnswers = null;
+    const answers = body.formAnswers || body.answers || {};
+
     if (event.customFormDefinition && Array.isArray(event.customFormDefinition.fields)) {
-      const answers = body.formAnswers || body.answers || {};
       validatedAnswers = {};
       for (const field of event.customFormDefinition.fields) {
         const fieldKey = field.id || field.name;
@@ -113,16 +115,83 @@ exports.registerForEvent = asyncHandler(async (req, res) => {
         }
       }
     } else if (body.formAnswers || body.answers) {
-      validatedAnswers = body.formAnswers || body.answers;
+      validatedAnswers = { ...answers };
     }
 
-    // 3. Check if user is already registered before trying to insert
-    const existing = await tx.eventRegistration.findFirst({
-      where: { eventId, userId: req.user.id, collegeId: req.collegeId },
-    });
-    if (existing) {
-      throw new AppError('You are already registered for this event', 409);
+    // Handle team registration validation & payload preservation
+    const teamSettings = event.customFormDefinition?.teamSettings;
+    if (teamSettings && teamSettings.enabled) {
+      if (answers.isTeamRegistration) {
+        const teamName = typeof answers.teamName === 'string' ? answers.teamName.trim() : '';
+        if (!teamName) {
+          throw new AppError('Team name is required', 400);
+        }
+        const minSize = teamSettings.minTeamSize || 2;
+        const maxSize = teamSettings.maxTeamSize || 10;
+        const teamMembers = Array.isArray(answers.teamMembers) ? answers.teamMembers : [];
+        const teamSize = Number(answers.teamSize || (teamMembers.length + 1));
+        if (isNaN(teamSize) || teamSize < minSize || teamSize > maxSize) {
+          throw new AppError(`Team size must be between ${minSize} and ${maxSize} members`, 400);
+        }
+
+        const memberEmails = new Set();
+        const leaderEmail = (req.user?.email || '').toLowerCase().trim();
+        if (leaderEmail) memberEmails.add(leaderEmail);
+
+        for (let i = 0; i < teamMembers.length; i++) {
+          const m = teamMembers[i];
+          if (!m || !m.name || !m.name.trim()) {
+            throw new AppError(`Teammate #${i + 2} name is required`, 400);
+          }
+          if (!m || !m.email || !m.email.trim()) {
+            throw new AppError(`Teammate #${i + 2} email is required`, 400);
+          }
+          const mEmail = m.email.toLowerCase().trim();
+          if (memberEmails.has(mEmail)) {
+            throw new AppError(`Duplicate email "${mEmail}" found in team members`, 400);
+          }
+          memberEmails.add(mEmail);
+        }
+
+        if (!validatedAnswers) validatedAnswers = {};
+        validatedAnswers.isTeamRegistration = true;
+        validatedAnswers.teamName = teamName;
+        validatedAnswers.teamSize = teamSize;
+        validatedAnswers.teamLeader = {
+          name: req.user?.name || '',
+          email: req.user?.email || '',
+          rollNumber: req.user?.rollNumber || null,
+        };
+        validatedAnswers.teamMembers = teamMembers;
+      } else {
+        // Individual registration allowed when teamSettings.allowIndividual !== false
+        if (teamSettings.allowIndividual === false && (teamSettings.minTeamSize || 2) > 1) {
+          throw new AppError('This event requires team registration. Please provide your team details.', 400);
+        }
+        if (!validatedAnswers) validatedAnswers = {};
+        validatedAnswers.isTeamRegistration = false;
+      }
+    } else if (answers.isTeamRegistration) {
+      if (!validatedAnswers) validatedAnswers = {};
+      validatedAnswers.isTeamRegistration = true;
+      validatedAnswers.teamName = answers.teamName;
+      validatedAnswers.teamSize = answers.teamSize;
+      validatedAnswers.teamLeader = {
+        name: req.user?.name || answers.teamLeader?.name || '',
+        email: req.user?.email || answers.teamLeader?.email || '',
+        rollNumber: req.user?.rollNumber || answers.teamLeader?.rollNumber || null,
+      };
+      validatedAnswers.teamMembers = answers.teamMembers;
     }
+
+    // 3. Check duplicate participant across both individual and team registrations
+    await assertNoDuplicateParticipants(
+      tx,
+      req.collegeId,
+      eventId,
+      req.user.email,
+      validatedAnswers?.teamMembers || []
+    );
 
     // 4. Build snapshot identity fields — always from server-side user data,
     //    never from client-supplied values.
@@ -131,8 +200,30 @@ exports.registerForEvent = asyncHandler(async (req, res) => {
     const homeCollegeId = req.homeCollegeId || req.collegeId;
     const participantName = req.user.name;
     const participantEmail = req.user.email;
-    const participantRollNumber = req.user.rollNumber || null;
-    const participantCollegeName = req.user.college?.name || null;
+    const participantRollNumber = req.user.rollNumber || body.rollNumber || answers.rollNumber || null;
+    const participantCollegeName = req.user.college?.name || body.collegeName || body.institutionName || answers.collegeName || answers.institutionName || null;
+    const participantDepartment = req.user.department?.name || body.department || body.participantDepartment || answers.department || null;
+    const participantGender = req.user.gender || body.gender || body.participantGender || answers.gender || null;
+    const participantYearOfStudy = req.user.yearOfStudy || body.yearOfStudy || body.participantYearOfStudy || answers.yearOfStudy || null;
+    const participantPhone = req.user.phone || body.phone || body.participantPhone || answers.phone || null;
+
+    if (!validatedAnswers) validatedAnswers = {};
+    validatedAnswers.rollNumber = participantRollNumber;
+    validatedAnswers.name = participantName;
+    validatedAnswers.email = participantEmail;
+    validatedAnswers.department = participantDepartment;
+    validatedAnswers.gender = participantGender;
+    validatedAnswers.yearOfStudy = participantYearOfStudy;
+    validatedAnswers.collegeName = participantCollegeName;
+    validatedAnswers.phone = participantPhone;
+
+    // Ensure teamLeader in validatedAnswers has trusted snapshot roll number
+    if (validatedAnswers.isTeamRegistration && validatedAnswers.teamLeader) {
+      validatedAnswers.teamLeader.rollNumber = participantRollNumber;
+      if (participantPhone && !validatedAnswers.teamLeader.phone) {
+        validatedAnswers.teamLeader.phone = participantPhone;
+      }
+    }
 
     // 5. Atomically insert registration. PostgreSQL trigger handle_registration_insert
     // row-locks the events table row FOR UPDATE, enforces capacity, and increments registered_count.
@@ -148,6 +239,10 @@ exports.registerForEvent = asyncHandler(async (req, res) => {
           participantEmail,
           participantRollNumber,
           participantCollegeName,
+          participantDepartment,
+          participantGender,
+          participantYearOfStudy,
+          participantPhone,
           isUserDeleted: false,
           registeredByRole: 'SELF',
           formAnswers: validatedAnswers,
@@ -217,6 +312,19 @@ exports.cancelRegistration = asyncHandler(async (req, res) => {
       where: { eventId, userId: req.user.id, collegeId: req.collegeId },
     });
     if (!existing) {
+      const membership = await findParticipantEventMembership(
+        tx,
+        req.collegeId,
+        eventId,
+        req.user.id,
+        req.user.email
+      );
+      if (membership.isTeamMember) {
+        throw new AppError(
+          `You are registered as a team member of "${membership.teamName}". Only the team leader (${membership.teamLeader?.name || 'Leader'}) can cancel the team registration.`,
+          403
+        );
+      }
       throw new AppError('Registration not found', 404);
     }
 
@@ -259,18 +367,30 @@ exports.getMyRegistrationStatus = asyncHandler(async (req, res) => {
       throw new AppError('Cross-college registration is only available for public events', 403);
     }
 
-    const registration = await tx.eventRegistration.findFirst({
-      where: { eventId, userId: req.user.id, collegeId: req.collegeId },
-    });
+    const membership = await findParticipantEventMembership(
+      tx,
+      req.collegeId,
+      eventId,
+      req.user.id,
+      req.user.email
+    );
 
     return {
-      isRegistered: Boolean(registration),
-      registration: registration
+      isRegistered: membership.isRegistered,
+      isLeader: membership.isLeader,
+      isTeamMember: membership.isTeamMember,
+      isTeamRegistration: membership.isTeamRegistration,
+      teamName: membership.teamName,
+      teamSize: membership.teamSize,
+      teamLeader: membership.teamLeader,
+      teamMembers: membership.teamMembers,
+      myDetails: membership.myDetails || null,
+      registration: membership.registration
         ? {
-            id: registration.id,
-            eventId: registration.eventId,
-            userId: registration.userId,
-            registeredAt: registration.registeredAt,
+            id: membership.registration.id,
+            eventId: membership.registration.eventId,
+            userId: membership.registration.userId,
+            registeredAt: membership.registration.registeredAt,
           }
         : null,
     };
@@ -279,6 +399,14 @@ exports.getMyRegistrationStatus = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     isRegistered: status.isRegistered,
+    isLeader: status.isLeader,
+    isTeamMember: status.isTeamMember,
+    isTeamRegistration: status.isTeamRegistration,
+    teamName: status.teamName,
+    teamSize: status.teamSize,
+    teamLeader: status.teamLeader,
+    teamMembers: status.teamMembers,
+    myDetails: status.myDetails,
     registration: status.registration,
   });
 });
@@ -296,8 +424,12 @@ exports.listMyRegistrations = asyncHandler(async (req, res) => {
   }
 
   const registrations = await withTenant(req.collegeId, async (tx) => {
+    const isExternal = req.user.role === 'EXTERNAL';
     const list = await tx.eventRegistration.findMany({
-      where: { userId: req.user.id, collegeId: req.collegeId },
+      where: {
+        collegeId: req.collegeId,
+        ...(isExternal ? { externalParticipantId: req.user.id } : { userId: req.user.id }),
+      },
       orderBy: { registeredAt: 'desc' },
       select: {
         id: true,
@@ -326,6 +458,56 @@ exports.listMyRegistrations = asyncHandler(async (req, res) => {
         },
       },
     });
+
+    // Also include registrations where user is listed as a teammate in an active team
+    const userEmail = (req.user.email || '').toLowerCase().trim();
+    if (userEmail) {
+      const otherTeamRegs = await tx.eventRegistration.findMany({
+        where: {
+          collegeId: req.collegeId,
+          ...(isExternal ? { externalParticipantId: { not: req.user.id } } : { userId: { not: req.user.id } }),
+        },
+        orderBy: { registeredAt: 'desc' },
+        select: {
+          id: true,
+          eventId: true,
+          registeredAt: true,
+          formAnswers: true,
+          event: {
+            select: {
+              id: true,
+              clubId: true,
+              title: true,
+              description: true,
+              location: true,
+              startAt: true,
+              endAt: true,
+              capacity: true,
+              registeredCount: true,
+              cancelledAt: true,
+              coverImageUrl: true,
+              coverImagePublicId: true,
+              registrationUrl: true,
+              club: {
+                select: { id: true, name: true, description: true },
+              },
+            },
+          },
+        },
+      });
+
+      for (const r of otherTeamRegs) {
+        const answers = r.formAnswers;
+        if (answers && answers.isTeamRegistration && Array.isArray(answers.teamMembers)) {
+          const isMember = answers.teamMembers.some(
+            (m) => (m?.email || '').toLowerCase().trim() === userEmail
+          );
+          if (isMember) {
+            list.push(r);
+          }
+        }
+      }
+    }
 
     return list;
   });
@@ -406,6 +588,10 @@ exports.getEventAttendees = asyncHandler(async (req, res) => {
           participantEmail: true,
           participantRollNumber: true,
           participantCollegeName: true,
+          participantDepartment: true,
+          participantGender: true,
+          participantYearOfStudy: true,
+          participantPhone: true,
           homeCollegeId: true,
           isUserDeleted: true,
           formAnswers: true,
@@ -445,6 +631,10 @@ exports.getEventAttendees = asyncHandler(async (req, res) => {
         participantEmail: r.participantEmail,
         participantRollNumber: r.participantRollNumber || null,
         participantCollegeName: r.participantCollegeName || null,
+        participantDepartment: r.participantDepartment || (r.formAnswers && r.formAnswers.department) || null,
+        participantGender: r.participantGender || (r.formAnswers && r.formAnswers.gender) || null,
+        participantYearOfStudy: r.participantYearOfStudy || (r.formAnswers && r.formAnswers.yearOfStudy) || null,
+        participantPhone: r.participantPhone || (r.formAnswers && r.formAnswers.phone) || null,
         homeCollegeId: r.homeCollegeId || null,
         isUserDeleted: r.isUserDeleted,
         formAnswers: r.formAnswers || null,
@@ -513,6 +703,10 @@ exports.exportEventRegistrations = asyncHandler(async (req, res) => {
         participantEmail: true,
         participantRollNumber: true,
         participantCollegeName: true,
+        participantDepartment: true,
+        participantGender: true,
+        participantYearOfStudy: true,
+        participantPhone: true,
         formAnswers: true,
         user: {
           select: {
@@ -528,37 +722,120 @@ exports.exportEventRegistrations = asyncHandler(async (req, res) => {
       },
     });
 
-    // 4. Build CSV — includes all participant types
+    // 4. Build CSV — includes all participant types and structured team rosters
     const rows = [
       [
         'Registration ID',
         'Participant Type',
+        'Registration Type',
+        'Team Name',
+        'Team Role',
+        'Roll Number',
         'Name',
         'Email',
-        'Roll Number',
-        'Home College / Institution',
+        'Phone Number',
         'Department',
+        'Gender',
+        'Year of Study',
+        'College / Institution',
         'Registered At',
-        'Form Answers',
+        'Additional Answers',
       ],
     ];
 
     for (const r of registrations) {
-      const answersStr = r.formAnswers ? JSON.stringify(r.formAnswers) : '';
-      const dept = r.user && r.user.department
+      const answers = r.formAnswers || {};
+      const dept = r.participantDepartment || (answers && answers.department) || (r.user && r.user.department
         ? (r.user.department.shortCode || r.user.department.name)
-        : '';
-      rows.push([
-        r.id,
-        r.participantType || 'STUDENT',
-        r.participantName || '',
-        r.participantEmail || '',
-        r.participantRollNumber || '',
-        r.participantCollegeName || '',
-        dept,
-        new Date(r.registeredAt).toISOString(),
-        answersStr,
-      ]);
+        : '');
+      const gender = r.participantGender || (answers && answers.gender) || '';
+      const yearOfStudy = r.participantYearOfStudy || (answers && answers.yearOfStudy) || '';
+      const phone = r.participantPhone || (answers && answers.phone) || '';
+      const isTeam = Boolean(answers && answers.isTeamRegistration);
+
+      if (isTeam) {
+        const teamName = answers.teamName || 'Unnamed Team';
+        const leader = answers.teamLeader || {};
+        const members = Array.isArray(answers.teamMembers) ? answers.teamMembers : [];
+
+        // Exclude standard registration fields and team metadata from additional answers
+        const standardKeys = [
+          'isTeamRegistration', 'teamName', 'teamSize', 'teamLeader', 'teamMembers',
+          'rollNumber', 'name', 'email', 'phone', 'department', 'gender', 'yearOfStudy',
+          'collegeName', 'institutionName'
+        ];
+        const otherKeys = Object.keys(answers).filter((k) => !standardKeys.includes(k));
+        const otherAnswersStr = otherKeys.length > 0
+          ? otherKeys.map((k) => `${k}: ${answers[k]}`).join('; ')
+          : '';
+
+        // Leader row
+        rows.push([
+          r.id,
+          r.participantType || 'STUDENT',
+          'TEAM',
+          teamName,
+          'LEADER',
+          r.participantRollNumber || leader.rollNumber || '',
+          r.participantName || leader.name || '',
+          r.participantEmail || leader.email || '',
+          phone || leader.phone || '',
+          dept || leader.department || '',
+          gender || leader.gender || '',
+          yearOfStudy || leader.yearOfStudy || '',
+          r.participantCollegeName || leader.collegeName || leader.institutionName || '',
+          new Date(r.registeredAt).toISOString(),
+          otherAnswersStr,
+        ]);
+
+        // Member rows
+        for (const m of members) {
+          rows.push([
+            r.id,
+            r.participantType || 'STUDENT',
+            'TEAM',
+            teamName,
+            'MEMBER',
+            m.rollNumber || '',
+            m.name || '',
+            m.email || '',
+            m.phone || '',
+            m.department || dept || '',
+            m.gender || '',
+            m.yearOfStudy || '',
+            m.collegeName || m.institutionName || r.participantCollegeName || '',
+            new Date(r.registeredAt).toISOString(),
+            '',
+          ]);
+        }
+      } else {
+        const standardKeys = [
+          'rollNumber', 'name', 'email', 'phone', 'department', 'gender', 'yearOfStudy',
+          'collegeName', 'institutionName'
+        ];
+        const otherKeys = Object.keys(answers).filter((k) => !standardKeys.includes(k));
+        const otherAnswersStr = otherKeys.length > 0
+          ? otherKeys.map((k) => `${k}: ${answers[k]}`).join('; ')
+          : '';
+
+        rows.push([
+          r.id,
+          r.participantType || 'STUDENT',
+          'INDIVIDUAL',
+          '—',
+          'INDIVIDUAL',
+          r.participantRollNumber || '',
+          r.participantName || '',
+          r.participantEmail || '',
+          phone,
+          dept,
+          gender,
+          yearOfStudy,
+          r.participantCollegeName || '',
+          new Date(r.registeredAt).toISOString(),
+          otherAnswersStr,
+        ]);
+      }
     }
 
     const csvContent = rows

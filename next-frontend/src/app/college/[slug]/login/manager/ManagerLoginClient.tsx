@@ -19,6 +19,8 @@ import {
   authSecondaryButtonClass,
 } from '@/components/auth/AuthShell';
 import {
+  ShieldCheck,
+  Shield,
   Mail,
   ArrowRight,
   KeyRound,
@@ -408,20 +410,50 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
                 Back to Login
               </button>
 
-              <button
-                type="submit"
-                disabled={resetPasswordMutation.isPending}
-                className={`flex-1 ${authPrimaryButtonClass}`}
-              >
-                {resetPasswordMutation.isPending ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <span>Save Password</span>
-                )}
-              </button>
+                  <button
+                    type="submit"
+                    disabled={resetPasswordMutation.isPending}
+                    className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#00F0FF] text-black font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-cyan-500/25 hover:bg-cyan-300 transition disabled:opacity-50"
+                  >
+                    {resetPasswordMutation.isPending ? (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <span>Save Password</span>
+                    )}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Quick Links */}
+            <div
+              className={`mt-6 pt-6 border-t space-y-3 text-xs ${
+                isDark ? 'border-white/10 text-gray-400' : 'border-slate-200 text-slate-600'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span>Are you an enrolled student?</span>
+                <Link
+                  href={`/college/${slug}/login`}
+                  className="font-bold text-[#00F0FF] hover:underline"
+                >
+                  Student Login
+                </Link>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <span>College Administrator?</span>
+                <Link
+                  href={`/college/${slug}/login/admin`}
+                  className="font-semibold text-[#B08D57] hover:underline inline-flex items-center gap-1"
+                >
+                  <Shield className="w-3.5 h-3.5 text-[#B08D57]" />
+                  <span>Admin Portal</span>
+                </Link>
+              </div>
             </div>
-          </form>
-        )}
+          </div>
+        </div>
       </div>
     </AuthShell>
   );

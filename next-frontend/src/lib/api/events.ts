@@ -123,16 +123,35 @@ export function useClubEvent(slug: string, clubId: string, eventId: string) {
   });
 }
 
+export interface StudentRegistrationInput {
+  rollNumber?: string | null;
+  name?: string | null;
+  email?: string | null;
+  department?: string | null;
+  gender?: string | null;
+  yearOfStudy?: string | null;
+  collegeName?: string | null;
+  institutionName?: string | null;
+  phone?: string | null;
+  formAnswers?: Record<string, unknown> | null;
+  [key: string]: unknown;
+}
+
 /**
  * Registers the current authenticated user for an event.
  */
 export async function registerForEvent(
   eventId: string,
-  formAnswers?: Record<string, unknown>
+  registrationData?: StudentRegistrationInput | Record<string, unknown>
 ) {
+  const body = registrationData?.formAnswers
+    ? registrationData
+    : registrationData
+    ? { formAnswers: registrationData, ...registrationData }
+    : {};
   const response = await apiClient.post(
     `/events/${eventId}/register`,
-    formAnswers ? { formAnswers } : {}
+    body
   );
   return response.data;
 }
@@ -145,21 +164,55 @@ export async function cancelRegistration(eventId: string) {
   return response.data;
 }
 
+export interface TeamLeaderInfo {
+  name?: string;
+  email?: string;
+  rollNumber?: string;
+  phone?: string;
+  institutionName?: string;
+}
+
+export interface TeamMemberInfo {
+  name: string;
+  email: string;
+  rollNumber?: string;
+  department?: string;
+  collegeName?: string;
+}
+
+export interface RegistrationStatusResponse {
+  isRegistered: boolean;
+  isLeader?: boolean;
+  isTeamMember?: boolean;
+  isTeamRegistration?: boolean;
+  teamName?: string | null;
+  teamSize?: number;
+  teamLeader?: TeamLeaderInfo | null;
+  teamMembers?: TeamMemberInfo[];
+  myDetails?: TeamMemberInfo | null;
+  registration?: {
+    id: string;
+    eventId: string;
+    userId?: string | null;
+    registeredAt: string;
+  } | null;
+}
+
 /**
  * Checks whether the current user is registered for the specified event.
  */
 export async function getMyRegistrationStatus(
   eventId: string
-): Promise<{ isRegistered: boolean; registration?: unknown }> {
+): Promise<RegistrationStatusResponse> {
   const response = await apiClient.get(`/events/${eventId}/my-registration`);
   const res = response.data;
   if (res && typeof res === 'object') {
     const obj = res as Record<string, unknown>;
     if (obj.data && typeof obj.data === 'object') {
-      return obj.data as { isRegistered: boolean; registration?: unknown };
+      return obj.data as RegistrationStatusResponse;
     }
   }
-  return res as { isRegistered: boolean; registration?: unknown };
+  return res as RegistrationStatusResponse;
 }
 
 /**
@@ -211,10 +264,10 @@ export function useMyRegistrationsQuery(slug: string, enabled = true) {
 export function useRegisterForEventMutation(slug: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (variables: string | { eventId: string; formAnswers?: Record<string, unknown> }) => {
+    mutationFn: (variables: string | ({ eventId: string; formAnswers?: Record<string, unknown> } & Record<string, unknown>)) => {
       const eventId = typeof variables === 'string' ? variables : variables.eventId;
-      const formAnswers = typeof variables === 'object' ? variables.formAnswers : undefined;
-      return registerForEvent(eventId, formAnswers);
+      const data = typeof variables === 'object' ? variables : undefined;
+      return registerForEvent(eventId, data);
     },
     onSuccess: (_data, variables) => {
       const eventId = typeof variables === 'string' ? variables : variables.eventId;
@@ -300,19 +353,18 @@ export function useVerifyCertificateQuery(slug: string, certificateNumber: strin
 
 export interface ExternalRegisterInput {
   name: string;
-  phone?: string | null;
+  rollNumber?: string | null;
+  email?: string | null;
+  department?: string | null;
+  gender?: string | null;
+  yearOfStudy?: string | null;
   institutionName?: string | null;
+  collegeName?: string | null;
+  phone?: string | null;
   formAnswers?: Record<string, unknown> | null;
 }
 
-export interface ExternalRegistrationStatusResponse {
-  isRegistered: boolean;
-  registration?: {
-    id: string;
-    eventId: string;
-    registeredAt: string;
-  } | null;
-}
+export interface ExternalRegistrationStatusResponse extends RegistrationStatusResponse {}
 
 /**
  * Requests an OTP for external participant verification.
@@ -320,14 +372,28 @@ export interface ExternalRegistrationStatusResponse {
  * and resists email enumeration via constant-time timing jitter and a generic 200 response.
  */
 export async function requestExternalOtp(
-  eventId: string,
-  email: string
+  eventId?: string | null,
+  email?: string
 ): Promise<{ success: boolean; message: string }> {
-  const response = await apiClient.post('/external/otp/request', {
-    eventId,
-    email: email.trim().toLowerCase(),
-  });
+  const payload: { email: string; eventId?: string } = {
+    email: (email || '').trim().toLowerCase(),
+  };
+  if (eventId) {
+    payload.eventId = eventId;
+  }
+  const response = await apiClient.post('/external/otp/request', payload);
   return response.data;
+}
+
+export interface ExternalOtpVerifyProfile {
+  name?: string;
+  phone?: string;
+  institutionName?: string;
+  collegeName?: string;
+  rollNumber?: string;
+  department?: string;
+  gender?: string;
+  yearOfStudy?: string;
 }
 
 /**
@@ -337,18 +403,26 @@ export async function requestExternalOtp(
 export async function verifyExternalOtp(
   email: string,
   code: string,
-  eventId?: string
-): Promise<{ success: boolean; token: string }> {
+  eventId?: string,
+  profile?: ExternalOtpVerifyProfile
+): Promise<{ success: boolean; token: string; data?: { token?: string; user?: Record<string, unknown> }; user?: Record<string, unknown> }> {
   const response = await apiClient.post('/external/otp/verify', {
     email: email.trim().toLowerCase(),
     code: code.trim(),
     ...(eventId ? { eventId } : {}),
+    ...(profile ? profile : {}),
   });
   const data = response.data;
-  if (data?.token) {
-    setStoredExternalToken(data.token);
+  const token: string = data?.token || data?.data?.token || '';
+  if (token) {
+    setStoredExternalToken(token);
   }
-  return data;
+  const user = data?.user || data?.data?.user;
+  return {
+    ...data,
+    token,
+    user,
+  };
 }
 
 /**
@@ -372,8 +446,14 @@ export async function registerExternalParticipant(
     `/external/events/${eventId}/register`,
     {
       name: input.name.trim(),
+      rollNumber: input.rollNumber?.trim() || undefined,
+      email: input.email?.trim() || undefined,
+      department: input.department?.trim() || undefined,
+      gender: input.gender?.trim() || undefined,
+      yearOfStudy: input.yearOfStudy?.trim() || undefined,
+      institutionName: (input.institutionName || input.collegeName)?.trim() || undefined,
+      collegeName: (input.collegeName || input.institutionName)?.trim() || undefined,
       phone: input.phone?.trim() || undefined,
-      institutionName: input.institutionName?.trim() || undefined,
       formAnswers: input.formAnswers || undefined,
     },
     {
@@ -382,7 +462,12 @@ export async function registerExternalParticipant(
       },
     }
   );
-  return response.data;
+  const data = response.data;
+  const registration = data?.registration || data?.data?.registration;
+  return {
+    ...data,
+    registration,
+  };
 }
 
 /**
@@ -428,9 +513,11 @@ export async function getExternalRegistrationStatus(
       },
     });
     const res = response.data;
+    const isRegistered = res.isRegistered !== undefined ? res.isRegistered : res.data?.isRegistered;
+    const registration = res.registration || res.data?.registration || null;
     return {
-      isRegistered: Boolean(res.isRegistered),
-      registration: res.registration || null,
+      isRegistered: Boolean(isRegistered),
+      registration,
     };
   } catch (err: unknown) {
     const status = (err as { status?: number })?.status;

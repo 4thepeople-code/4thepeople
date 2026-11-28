@@ -375,38 +375,247 @@ export function CollegeHomePageClient({ slug }: CollegeHomePageClientProps) {
               })}
             </div>
 
-            {/* Active Category Indicator Banner */}
-            {activeCategory !== 'ALL' && (
-              <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl border-2 border-[var(--accent-strong)] bg-[var(--surface-tile)] p-3 text-xs font-medium text-[var(--text-secondary)]">
-                <span className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-[var(--accent-strong)] animate-pulse" />
-                  Category filter: <strong className="font-bold text-[var(--text-primary)]">{activeCategory}</strong> ({filteredEvents.length} {filteredEvents.length === 1 ? 'event' : 'events'} found)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveCategory('ALL')}
-                  className="font-bold underline hover:no-underline text-[var(--accent-strong)] cursor-pointer"
-                >
-                  Show all categories
-                </button>
+              {/* Quick Stats Strip */}
+              <div
+                className={`mt-6 pt-5 border-t flex items-center gap-6 text-xs font-medium ${
+                  isDark ? 'border-white/10 text-gray-400' : 'border-slate-200 text-slate-500'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-cyan-600 dark:text-[#00F0FF]" />
+                  <span>
+                    <strong className={`font-bold text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                      {events.length}
+                    </strong>{' '}
+                    {events.length === 1 ? 'Event Scheduled' : 'Events Scheduled'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-cyan-600 dark:text-[#00F0FF]" />
+                  <span>
+                    <strong className={`font-bold text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                      {clubs.length}
+                    </strong>{' '}
+                    {clubs.length === 1 ? 'Campus Club' : 'Campus Clubs'}
+                  </span>
+                </div>
               </div>
-            )}
+            </div>
 
-            {/* Active Search Notification */}
-            {searchQuery && (
-              <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl border-2 border-[var(--border-soft)] bg-[var(--surface-tile)] p-3 text-xs font-medium text-[var(--text-secondary)]">
-                <span>
-                  Showing results for &quot;<strong className="font-bold text-[var(--text-primary)]">{searchQuery}</strong>&quot; ({filteredEvents.length} found)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="min-h-11 font-bold underline hover:no-underline text-[var(--accent-strong)] cursor-pointer"
+            {/* Right: Spotlight Event Card */}
+            <div className="lg:col-span-5">
+              {spotlightEvent ? (
+                <div
+                  className={`rounded-3xl border transition-all duration-300 overflow-hidden shadow-xl ${
+                    isDark ? 'bg-[#12141C] border-white/15 shadow-cyan-500/5' : 'bg-white border-slate-200 shadow-slate-200'
+                  }`}
                 >
-                  Clear search
-                </button>
+                  <div className="relative h-28 w-full bg-slate-900 overflow-hidden">
+                    <img
+                      src={
+                        spotlightEvent.coverImage?.url ||
+                        spotlightEvent.coverUrl ||
+                        spotlightEvent.bannerUrl ||
+                        spotlightEvent.coverImageUrl ||
+                        'https://images.unsplash.com/photo-1540575467063-178a50c2df87?q=80&w=800&auto=format&fit=crop'
+                      }
+                      alt={spotlightEvent.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/20" />
+
+                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10">
+                      <span className="px-2.5 py-0.5 rounded-full bg-black/70 backdrop-blur-md border border-white/20 text-[10px] font-black uppercase tracking-wider text-[#00F0FF]">
+                        ★ SPOTLIGHT EVENT
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold uppercase tracking-wider">
+                        RSVP Open
+                      </span>
+                    </div>
+
+                    <div className="absolute bottom-2 left-3 z-10 text-xs font-semibold text-cyan-300 flex items-center gap-1.5">
+                      <Building2 className="w-3.5 h-3.5" />
+                      <span>{spotlightEvent.club?.name || `${collegeDisplay} Club`}</span>
+                    </div>
+                  </div>
+
+                  <div className="p-5 space-y-4">
+                    <div>
+                      <h3
+                        className={`font-['Syne',sans-serif] text-xl font-bold uppercase tracking-tight line-clamp-1 ${
+                          isDark ? 'text-white' : 'text-[#0F172A]'
+                        }`}
+                      >
+                        {spotlightEvent.title}
+                      </h3>
+                      <p
+                        className={`text-xs mt-1 line-clamp-2 leading-relaxed ${
+                          isDark ? 'text-gray-300' : 'text-slate-600'
+                        }`}
+                      >
+                        {spotlightEvent.description || 'Join this exciting student-organized event on campus. Meet members, learn new skills, and connect.'}
+                      </p>
+                    </div>
+
+                    {/* Metadata Badges */}
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div
+                        className={`p-2.5 rounded-xl border flex items-center gap-2 ${
+                          isDark ? 'bg-white/5 border-white/10 text-gray-200' : 'bg-slate-50 border-slate-200 text-slate-800'
+                        }`}
+                      >
+                        <Calendar className="w-4 h-4 text-cyan-500 shrink-0" />
+                        <span className="truncate font-medium">
+                          {formatDateParts(spotlightEvent.startAt || spotlightEvent.startDate || spotlightEvent.date, spotlightEvent.endAt).day}{' '}
+                          {formatDateParts(spotlightEvent.startAt || spotlightEvent.startDate || spotlightEvent.date, spotlightEvent.endAt).month} •{' '}
+                          {formatDateParts(spotlightEvent.startAt || spotlightEvent.startDate || spotlightEvent.date, spotlightEvent.endAt).time}
+                        </span>
+                      </div>
+                      <div
+                        className={`p-2.5 rounded-xl border flex items-center gap-2 ${
+                          isDark ? 'bg-white/5 border-white/10 text-gray-200' : 'bg-slate-50 border-slate-200 text-slate-800'
+                        }`}
+                      >
+                        <MapPin className="w-4 h-4 text-purple-500 shrink-0" />
+                        <span className="truncate font-medium">{spotlightEvent.venue || spotlightEvent.location || 'Campus Auditorium'}</span>
+                      </div>
+                    </div>
+
+                    {/* Action Button */}
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleNavigateToEvent(spotlightEvent)}
+                        className="w-full py-2.5 px-4 rounded-xl bg-[#00F0FF] hover:bg-[#38f2ff] text-black font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-sm hover:shadow-cyan-500/25 cursor-pointer group"
+                      >
+                        <span>View Event Details & RSVP</span>
+                        <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                      </button>
+                    </div>
+
+                    {/* Next Up Mini-List */}
+                    {nextUpEvents.length > 0 && (
+                      <div className={`pt-3 border-t text-xs ${isDark ? 'border-white/10' : 'border-slate-100'}`}>
+                        <p className={`text-[10px] font-extrabold uppercase tracking-widest mb-2 ${isDark ? 'text-gray-400' : 'text-slate-500'}`}>
+                          Also Coming Up Next:
+                        </p>
+                        <div className="space-y-1.5">
+                          {nextUpEvents.map((nextEv) => (
+                            <div
+                              key={nextEv.id}
+                              onClick={() => handleNavigateToEvent(nextEv)}
+                              className={`flex items-center justify-between p-2 rounded-xl border cursor-pointer transition-all ${
+                                isDark
+                                  ? 'bg-white/5 border-white/5 hover:border-cyan-500/40'
+                                  : 'bg-[#FAF9F5] border-slate-200 hover:border-cyan-400'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 truncate pr-2">
+                                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />
+                                <span className={`font-semibold truncate text-xs ${isDark ? 'text-white' : 'text-[#0F172A]'}`}>
+                                  {nextEv.title}
+                                </span>
+                              </div>
+                              <span className="text-[11px] font-bold text-cyan-600 dark:text-cyan-400 shrink-0">
+                                {formatDateParts(nextEv.startAt || nextEv.startDate || nextEv.date, nextEv.endAt).day}{' '}
+                                {formatDateParts(nextEv.startAt || nextEv.startDate || nextEv.date, nextEv.endAt).month}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className={`p-8 rounded-3xl border text-center ${
+                    isDark ? 'bg-[#12141C] border-white/10 text-gray-400' : 'bg-white border-slate-200 text-slate-500'
+                  }`}
+                >
+                  <Calendar className="w-8 h-8 text-cyan-500 mx-auto mb-2" />
+                  <p className="text-sm font-semibold">{eventsLoading ? 'Loading upcoming events...' : 'No upcoming events scheduled.'}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. UPCOMING & RECENT EVENTS SECTION */}
+      <section
+        id="upcoming-events"
+        className={`py-16 md:py-20 relative overflow-hidden transition-colors duration-300 ${
+          isDark ? 'bg-[#0F1117]' : 'bg-white'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <div
+            className={`flex flex-col lg:flex-row lg:items-end justify-between mb-10 pb-6 border-b gap-6 ${
+              isDark ? 'border-white/10' : 'border-slate-200'
+            }`}
+          >
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-[#00F0FF] text-xs font-bold uppercase tracking-wider mb-2.5">
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Campus Event Schedule</span>
               </div>
-            )}
+              <h2
+                className={`font-['Syne',sans-serif] text-3xl sm:text-5xl font-extrabold uppercase tracking-tight ${
+                  isDark ? 'text-white' : 'text-[#0F172A]'
+                }`}
+              >
+                RECENT & UPCOMING <span className="text-[#00F0FF]">EVENTS</span>
+              </h2>
+              <p
+                className={`text-sm sm:text-base max-w-xl mt-1.5 font-normal ${
+                  isDark ? 'text-gray-400' : 'text-slate-600'
+                }`}
+              >
+                Find full schedules, locations, host clubs, and RSVP details for {collegeDisplay}.
+              </p>
+            </div>
+
+            {/* Category Filter Bar */}
+            <div className="flex flex-wrap items-center gap-2">
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setActiveCategory(cat)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer border ${
+                    activeCategory === cat
+                      ? 'bg-[#00F0FF] text-black border-[#00F0FF] shadow-xs'
+                      : isDark
+                      ? 'bg-white/5 text-gray-300 border-white/10 hover:border-white/25 hover:text-white'
+                      : 'bg-slate-100 text-slate-700 border-slate-200 hover:border-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Search Result Feedback Bar */}
+          {searchQuery && (
+            <div
+              className={`mb-6 p-3 rounded-xl border flex items-center justify-between text-xs font-medium ${
+                isDark ? 'bg-cyan-500/10 border-cyan-500/20 text-cyan-300' : 'bg-cyan-50 border-cyan-200 text-cyan-900'
+              }`}
+            >
+              <span>
+                Showing results matching &quot;<strong>{searchQuery}</strong>&quot; ({filteredEvents.length} found)
+              </span>
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="underline hover:no-underline font-bold text-xs cursor-pointer ml-3"
+              >
+                Clear Search
+              </button>
+            </div>
+          )}
 
             {/* Events Content */}
             {eventsLoading ? (
@@ -709,45 +918,27 @@ export function CollegeHomePageClient({ slug }: CollegeHomePageClientProps) {
                       className="group block"
                       aria-label={`View the ${dept.name} department`}
                     >
-                      <article className="flex h-full flex-col justify-between rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] p-6 shadow-brutal-md transition-transform duration-200 group-hover:[@media(hover:hover)_and_(prefers-reduced-motion:no-preference)]:-translate-x-1 group-hover:[@media(hover:hover)_and_(prefers-reduced-motion:no-preference)]:-translate-y-1">
-                        <div>
-                          <div className="flex items-start justify-between gap-3">
-                            <span className="rounded-xl border border-[var(--border-soft)] bg-[var(--surface-tile)] px-3 py-1 text-xs font-black uppercase tracking-wider text-[var(--text-primary)]">
-                              {code}
-                            </span>
-                          </div>
+                      <span className="flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-cyan-500" />
+                        <span>
+                          {(club._count?.members ?? club.membersCount ?? club.memberCount ?? 0) === 1
+                            ? '1 Member'
+                            : `${club._count?.members ?? club.membersCount ?? club.memberCount ?? 0} Members`}
+                        </span>
+                      </span>
 
-                          <h3 className="font-display mt-4 text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-primary)]">
-                            {dept.name}
-                          </h3>
-
-                          {dept.description && (
-                            <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-                              {dept.description}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="mt-6 flex items-center justify-between border-t border-[var(--border-soft)] pt-4 text-xs font-bold">
-                          {typeof clubCount === 'number' && clubCount > 0 && (
-                            <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
-                              <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              {clubCount} clubs associated
-                            </span>
-                          )}
-                          <span className="inline-flex items-center gap-1 uppercase tracking-wider text-[var(--accent-strong)] transition-transform group-hover:translate-x-1">
-                            <span>Explore</span>
-                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </span>
-                        </div>
-                      </article>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
+                      <span className="inline-flex items-center gap-1 text-cyan-600 dark:text-[#00F0FF] font-extrabold uppercase text-[11px] group-hover:translate-x-1 transition-transform">
+                        <span>Explore</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
         {/* 8. Browse By Interest / Event Categories Grid */}
         {categoryCounts.length > 0 && (

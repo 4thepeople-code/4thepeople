@@ -21,10 +21,7 @@ function getActivationPepper() {
 function getExternalOtpPepper() {
   const pepper = process.env.EXTERNAL_OTP_PEPPER;
   if (!pepper) {
-    throw new Error(
-      'EXTERNAL_OTP_PEPPER environment variable is not set. ' +
-      'Set it in .env for development or as a production environment variable.'
-    );
+    throw new Error('FATAL SECURITY ERROR: EXTERNAL_OTP_PEPPER is not configured');
   }
   if (process.env.NODE_ENV === 'production' && Buffer.from(pepper, 'utf8').length < 32) {
     throw new Error(

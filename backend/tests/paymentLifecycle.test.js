@@ -1,5 +1,6 @@
 'use strict';
 
+require('dotenv').config();
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
@@ -104,6 +105,13 @@ test('Payment Lifecycle: Checkout, Verification, Webhooks, and Refunds', async (
               (where.externalParticipantId ? r.externalParticipantId === where.externalParticipantId : true) &&
               (where.eventId ? r.eventId === where.eventId : true)
           ) || null
+        );
+      },
+      findMany: async ({ where }) => {
+        return registrationsStore.filter(
+          (r) =>
+            (!where?.collegeId || r.collegeId === where.collegeId) &&
+            (!where?.eventId || r.eventId === where.eventId)
         );
       },
       create: async ({ data }) => {

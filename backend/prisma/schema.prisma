@@ -81,6 +81,10 @@ model User {
   rollNumber                String?                @map("roll_number") @db.Citext
   departmentId              String?                @map("department_id") @db.Uuid
   admissionYear             Int?                   @map("admission_year")
+  phone                     String?                @map("phone")
+  gender                    String?                @map("gender")
+  yearOfStudy               String?                @map("year_of_study")
+  section                   String?                @map("section")
   claimedAt                 DateTime?              @map("claimed_at") @db.Timestamptz(6)
   createdAt                 DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                 DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -259,6 +263,10 @@ model EventRegistration {
   participantEmail       String              @map("participant_email")
   participantRollNumber  String?             @map("participant_roll_number")
   participantCollegeName String?             @map("participant_college_name")
+  participantDepartment  String?             @map("participant_department")
+  participantGender      String?             @map("participant_gender")
+  participantYearOfStudy String?             @map("participant_year_of_study")
+  participantPhone       String?             @map("participant_phone")
   isUserDeleted          Boolean             @default(false) @map("is_user_deleted")
   registeredByRole       String              @default("SELF") @map("registered_by_role")
   createdByAdminId       String?             @map("created_by_admin_id") @db.Uuid
@@ -603,6 +611,10 @@ model ExternalParticipant {
   email           String              @db.Citext
   phone           String?
   institutionName String?             @map("institution_name")
+  rollNumber      String?             @map("roll_number")
+  department      String?             @map("department")
+  gender          String?             @map("gender")
+  yearOfStudy     String?             @map("year_of_study")
   isEmailVerified Boolean             @default(false) @map("is_email_verified")
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)

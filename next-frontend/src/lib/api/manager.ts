@@ -12,6 +12,7 @@ import type {
   EligibleStudentItem,
   PlaceholderConfigItem,
   PredefinedTemplate,
+  CustomFormDefinition,
 } from '@/types/models';
 
 // ============================================================================
@@ -31,7 +32,7 @@ export interface CreateEventInput {
   isPaid?: boolean;
   fee?: number;
   currency?: string;
-  customFormDefinition?: { fields: unknown[] } | null;
+  customFormDefinition?: CustomFormDefinition | null;
   registrationDeadline?: string | null;
 }
 
@@ -46,8 +47,13 @@ export interface EventAttendeeItem {
   participantEmail?: string | null;
   participantRollNumber?: string | null;
   participantCollegeName?: string | null;
+  participantDepartment?: string | null;
+  participantGender?: string | null;
+  participantYearOfStudy?: string | null;
+  participantPhone?: string | null;
   homeCollegeId?: string | null;
   isUserDeleted?: boolean;
+  customFormAnswers?: Record<string, unknown> | null;
   paymentTransactionId?: string | null;
   paymentTransaction?: {
     id: string;

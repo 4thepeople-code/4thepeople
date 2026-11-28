@@ -44,15 +44,67 @@ const authenticateToken = async (req, res, next) => {
     }
 
     // Tenant boundary check: if request is on a college subdomain, enforce token matches collegeId
-    if (req.collegeId && decoded.collegeId && decoded.collegeId !== req.collegeId) {
+    const tokenCollegeId = decoded.collegeId || decoded.hostCollegeId;
+    if (req.collegeId && tokenCollegeId && tokenCollegeId !== req.collegeId) {
       return next(new AppError('Access denied: Token belongs to a different college tenant', 403));
     }
 
-    const tenantId = req.collegeId || decoded.collegeId;
+    const tenantId = req.collegeId || tokenCollegeId;
     const userId = decoded.userId || decoded.id;
 
     if (!tenantId || !userId) {
       return next(new AppError('Invalid token claims: Missing tenant or user identity', 401));
+    }
+
+    // Handle EXTERNAL participant token
+    if (decoded.type === 'external' || decoded.role === 'EXTERNAL') {
+      const freshParticipant = await withTenant(tenantId, async (tx) => {
+        return await tx.externalParticipant.findFirst({
+          where: {
+            id: userId,
+            collegeId: tenantId,
+          },
+          select: {
+            id: true,
+            collegeId: true,
+            name: true,
+            email: true,
+            phone: true,
+            institutionName: true,
+            rollNumber: true,
+            department: true,
+            gender: true,
+            yearOfStudy: true,
+            isEmailVerified: true,
+            college: { select: { id: true, name: true, slug: true } },
+          },
+        });
+      });
+
+      if (!freshParticipant) {
+        return next(new AppError('External participant account not found', 401));
+      }
+
+      req.user = {
+        ...decoded,
+        ...freshParticipant,
+        id: freshParticipant.id,
+        userId: freshParticipant.id,
+        collegeId: freshParticipant.collegeId,
+        name: freshParticipant.name,
+        email: freshParticipant.email,
+        phone: freshParticipant.phone,
+        institutionName: freshParticipant.institutionName,
+        collegeName: freshParticipant.institutionName,
+        rollNumber: freshParticipant.rollNumber,
+        department: freshParticipant.department,
+        gender: freshParticipant.gender,
+        yearOfStudy: freshParticipant.yearOfStudy,
+        role: 'EXTERNAL',
+        isActive: true,
+      };
+
+      return next();
     }
 
     // Re-load user inside withTenant under PostgreSQL RLS on every request
@@ -69,6 +121,14 @@ const authenticateToken = async (req, res, next) => {
           email: true,
           role: true,
           isActive: true,
+          rollNumber: true,
+          phone: true,
+          gender: true,
+          yearOfStudy: true,
+          section: true,
+          departmentId: true,
+          department: { select: { id: true, name: true, shortCode: true } },
+          college: { select: { id: true, name: true, slug: true } },
         },
       });
     });
@@ -87,6 +147,7 @@ const authenticateToken = async (req, res, next) => {
 
     req.user = {
       ...decoded,
+      ...freshUser,
       id: freshUser.id,
       userId: freshUser.id,
       collegeId: freshUser.collegeId,
@@ -285,6 +346,12 @@ const crossCollegeRegisterMiddleware = async (req, res, next) => {
           role: true,
           isActive: true,
           rollNumber: true,
+          phone: true,
+          gender: true,
+          yearOfStudy: true,
+          section: true,
+          departmentId: true,
+          department: { select: { id: true, name: true, shortCode: true } },
           college: { select: { name: true } },
         },
       });
@@ -302,6 +369,7 @@ const crossCollegeRegisterMiddleware = async (req, res, next) => {
 
     req.user = {
       ...decoded,
+      ...freshUser,
       id: freshUser.id,
       userId: freshUser.id,
       collegeId: freshUser.collegeId,
@@ -344,6 +412,8 @@ const authenticateExternalToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
   if (authHeader && authHeader.startsWith('Bearer ')) {
     token = authHeader.split(' ')[1];
+  } else if (req.cookies && (req.cookies.token || req.cookies.yuva_token)) {
+    token = req.cookies.token || req.cookies.yuva_token;
   }
 
   if (!token) {
@@ -427,10 +497,34 @@ const authenticateAnyParticipant = async (req, res, next) => {
       if (req.collegeId && decoded.hostCollegeId && decoded.hostCollegeId !== req.collegeId) {
         return next(new AppError('Access denied: Token issued for a different college', 403));
       }
+      const effectiveHostId = decoded.hostCollegeId || req.collegeId;
       req.externalUser = {
         email: decoded.email,
-        hostCollegeId: decoded.hostCollegeId || req.collegeId,
+        hostCollegeId: effectiveHostId,
       };
+
+      if (effectiveHostId) {
+        try {
+          const extRecord = await withTenant(effectiveHostId, async (tx) => {
+            return tx.externalParticipant.findFirst({
+              where: { collegeId: effectiveHostId, email: decoded.email },
+            });
+          });
+          if (extRecord) {
+            req.externalUser = {
+              ...req.externalUser,
+              id: extRecord.id,
+              name: extRecord.name,
+              phone: extRecord.phone,
+              institutionName: extRecord.institutionName,
+              rollNumber: extRecord.rollNumber,
+              department: extRecord.department,
+              gender: extRecord.gender,
+              yearOfStudy: extRecord.yearOfStudy,
+            };
+          }
+        } catch (_) {}
+      }
       return next();
     }
 
@@ -450,6 +544,13 @@ const authenticateAnyParticipant = async (req, res, next) => {
           email: true,
           role: true,
           isActive: true,
+          rollNumber: true,
+          phone: true,
+          gender: true,
+          yearOfStudy: true,
+          section: true,
+          departmentId: true,
+          department: { select: { id: true, name: true, shortCode: true } },
           college: { select: { name: true } },
         },
       });
