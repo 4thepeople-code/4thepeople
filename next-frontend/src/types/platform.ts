@@ -64,6 +64,7 @@ export interface PlatformCollege {
   createdAt: string;
   updatedAt: string;
   admin: CollegeAdminSummary | null;
+  admins?: CollegeAdminSummary[];
   adminCount: number;
 }
 

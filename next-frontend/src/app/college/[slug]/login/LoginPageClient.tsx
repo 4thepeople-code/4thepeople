@@ -151,6 +151,11 @@ export function LoginPageClient({
     setOtpDigits(['', '', '', '', '', '']);
     setExternalError(null);
     setExternalInfo(null);
+    if (tab === 'CREATE_ACCOUNT' && extSignInEmail) {
+      setExtCreateEmail(extSignInEmail);
+    } else if (tab === 'SIGN_IN' && extCreateEmail) {
+      setExtSignInEmail(extCreateEmail);
+    }
   };
 
   const handleRequestExternalOtp = async (e?: React.FormEvent) => {
@@ -186,7 +191,7 @@ export function LoginPageClient({
 
     try {
       setIsRequestingOtp(true);
-      await requestExternalOtp(inferredEventId, trimmedEmail);
+      await requestExternalOtp(inferredEventId, trimmedEmail, externalTab);
       setExternalInfo(`A 6-digit access code has been dispatched to ${trimmedEmail}.`);
       setCooldown(60);
       setOtpDigits(['', '', '', '', '', '']);
@@ -266,7 +271,8 @@ export function LoginPageClient({
         trimmedEmail,
         fullCode,
         inferredEventId || undefined,
-        profileData
+        profileData,
+        externalTab
       );
       const token =
         res?.token || (res as unknown as { data?: { token?: string } })?.data?.token;
@@ -675,9 +681,37 @@ export function LoginPageClient({
                 </div>
 
                 {externalError && (
-                  <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
-                    <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
-                    <p>{externalError}</p>
+                  <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex flex-col gap-2">
+                    <div className="flex items-start gap-3">
+                      <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                      <p className="flex-1">{externalError}</p>
+                    </div>
+                    {externalError.toLowerCase().includes('create an account') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          switchExternalTab('CREATE_ACCOUNT');
+                          setExternalError(null);
+                        }}
+                        className="self-start text-[11px] font-black uppercase tracking-wider text-[var(--accent-strong)] hover:underline cursor-pointer pl-7 flex items-center gap-1.5"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        <span>Switch to Create Account</span>
+                      </button>
+                    )}
+                    {externalError.toLowerCase().includes('already exists') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          switchExternalTab('SIGN_IN');
+                          setExternalError(null);
+                        }}
+                        className="self-start text-[11px] font-black uppercase tracking-wider text-[var(--accent-strong)] hover:underline cursor-pointer pl-7 flex items-center gap-1.5"
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        <span>Switch to Sign In</span>
+                      </button>
+                    )}
                   </div>
                 )}
 

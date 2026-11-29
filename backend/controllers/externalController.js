@@ -92,7 +92,7 @@ function issueExternalToken(email, hostCollegeId, participant = null) {
 exports.requestExternalOtp = asyncHandler(async (req, res) => {
   const jitterPromise = jitterSleep(); // Start timing jitter immediately on all paths
 
-  const { email, eventId } = req.body; // Validated by schema middleware (email normalized, UUID checked)
+  const { email, eventId, type } = req.body; // Validated by schema middleware (email normalized, UUID checked)
 
   // 1. Derive hostCollegeId from the event (public read — no tenant context required)
   //    or fallback to active college tenant context if requested from college login.
@@ -136,6 +136,38 @@ exports.requestExternalOtp = asyncHandler(async (req, res) => {
       success: true,
       message: 'If this address is eligible, a verification code has been sent.',
     });
+  }
+
+  // 2b. Enforce account existence checks based on requested intent/type
+  const normalizedReqEmail = email.trim().toLowerCase();
+  if (type === 'SIGN_IN' || type === 'LOGIN') {
+    const existing = await withTenant(hostCollegeId, async (tx) => {
+      return tx.externalParticipant.findFirst({
+        where: {
+          collegeId: hostCollegeId,
+          email: normalizedReqEmail,
+        },
+        select: { id: true },
+      });
+    });
+
+    if (!existing) {
+      throw new AppError('No external participant account found with this email. Please create an account first.', 404);
+    }
+  } else if (type === 'CREATE_ACCOUNT' || type === 'REGISTER') {
+    const existing = await withTenant(hostCollegeId, async (tx) => {
+      return tx.externalParticipant.findFirst({
+        where: {
+          collegeId: hostCollegeId,
+          email: normalizedReqEmail,
+        },
+        select: { id: true },
+      });
+    });
+
+    if (existing) {
+      throw new AppError('An account with this email already exists. Please sign in instead.', 409);
+    }
   }
 
   // 3. Daily limit and cooldown check (scoped to email + college_id via withTenant)
@@ -231,6 +263,9 @@ exports.requestExternalOtp = asyncHandler(async (req, res) => {
       }
     }
   } catch (err) {
+    if (err instanceof AppError) {
+      throw err;
+    }
     // Internal errors must not leak to the client on this endpoint
     console.error('[externalOtp] requestExternalOtp internal error:', err.message);
     // Fall through to generic 200 response — do not expose error details
@@ -261,6 +296,7 @@ exports.verifyExternalOtp = asyncHandler(async (req, res) => {
     email,
     code,
     eventId,
+    type,
     name,
     phone,
     institutionName,
@@ -380,15 +416,29 @@ exports.verifyExternalOtp = asyncHandler(async (req, res) => {
       where: { collegeId: result.hostCollegeId, email: normalizedEmail },
     });
 
+    if (type === 'SIGN_IN' || type === 'LOGIN') {
+      if (!existing) {
+        throw new AppError('No external participant account found with this email. Please create an account first.', 404);
+      }
+    } else if (type === 'CREATE_ACCOUNT' || type === 'REGISTER') {
+      if (existing) {
+        throw new AppError('An account with this email already exists. Please sign in instead.', 409);
+      }
+    }
+
     const resolvedInst = (institutionName || collegeName || '').trim() || null;
     const resolvedPhone = (phone || '').trim() || null;
     const resolvedRoll = (rollNumber || '').trim() || null;
     const resolvedDept = (department || '').trim() || null;
     const resolvedGender = (gender || '').trim() || null;
     const resolvedYear = (yearOfStudy || '').trim() || null;
-    const resolvedName = (name || '').trim() || (existing ? existing.name : normalizedEmail.split('@')[0]);
+    const resolvedName = (name || '').trim() || (existing ? existing.name : null);
 
     if (!existing) {
+      if (!resolvedName) {
+        throw new AppError('Profile name is required to create an external participant account.', 400);
+      }
+
       return await tx.externalParticipant.create({
         data: {
           collegeId: result.hostCollegeId,
@@ -408,7 +458,7 @@ exports.verifyExternalOtp = asyncHandler(async (req, res) => {
         where: { id: existing.id },
         data: {
           isEmailVerified: true,
-          name: (name || '').trim() || existing.name,
+          ...(resolvedName ? { name: resolvedName } : {}),
           ...(resolvedPhone ? { phone: resolvedPhone } : {}),
           ...(resolvedInst ? { institutionName: resolvedInst } : {}),
           ...(resolvedRoll ? { rollNumber: resolvedRoll } : {}),

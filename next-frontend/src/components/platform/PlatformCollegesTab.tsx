@@ -555,10 +555,15 @@ export default function PlatformCollegesTab() {
                         {admin ? (
                           <div>
                             <div className="font-medium text-slate-900 dark:text-white flex items-center gap-1.5">
-                              <Users className="w-3.5 h-3.5 text-purple-500" />
-                              <span>{admin.name}</span>
+                              <Users className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                              <span className="truncate max-w-[130px] sm:max-w-[180px]">{admin.name}</span>
+                              {college.adminCount > 1 && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 shrink-0">
+                                  +{college.adminCount - 1} more
+                                </span>
+                              )}
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate max-w-[180px]">
                               {admin.email}
                             </div>
                           </div>
@@ -576,7 +581,7 @@ export default function PlatformCollegesTab() {
                           {/* View */}
                           <button
                             onClick={() => openViewModal(college)}
-                            className="p-1.5 text-slate-500 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                            className="p-1.5 text-slate-500 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                             title="View college details"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -600,16 +605,14 @@ export default function PlatformCollegesTab() {
                             <CreditCard className="w-3.5 h-3.5" />
                           </button>
 
-                          {/* Assign Admin (if unassigned) */}
-                          {!admin && (
-                            <button
-                              onClick={() => openAssignAdminModal(college)}
-                              className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition-colors"
-                              title="Assign College Administrator"
-                            >
-                              <UserPlus className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                          {/* Assign Admin / Add Co-Admin */}
+                          <button
+                            onClick={() => openAssignAdminModal(college)}
+                            className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition-colors cursor-pointer"
+                            title={admin ? 'Add Co-Administrator' : 'Assign College Administrator'}
+                          >
+                            <UserPlus className="w-3.5 h-3.5" />
+                          </button>
 
                           {/* Resend Invite (if pending or expired) */}
                           {admin && (adminStatus === 'PENDING_ACTIVATION' || adminStatus === 'INVITATION_EXPIRED') && (
@@ -873,7 +876,7 @@ export default function PlatformCollegesTab() {
               <div className="flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Assign College Administrator
+                  {selectedCollege.admin ? 'Add Co-Administrator' : 'Assign College Administrator'}
                 </h3>
               </div>
               <button
@@ -890,6 +893,11 @@ export default function PlatformCollegesTab() {
               </div>
               <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
                 {selectedCollege.name} ({selectedCollege.code})
+                {selectedCollege.adminCount > 0 && (
+                  <span className="text-xs font-normal text-purple-600 dark:text-purple-300 ml-1.5">
+                    • {selectedCollege.adminCount} existing administrator{selectedCollege.adminCount > 1 ? 's' : ''}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -1111,9 +1119,66 @@ export default function PlatformCollegesTab() {
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">
-                <div className="text-[11px] font-bold text-slate-900 dark:text-white">Assigned College Administrator</div>
-                {selectedCollege.admin ? (
+              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="text-[11px] font-bold text-slate-900 dark:text-white">
+                    Assigned College Administrators ({selectedCollege.admins?.length || (selectedCollege.admin ? 1 : 0)})
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowViewModal(false);
+                      openAssignAdminModal(selectedCollege);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>+ Add Co-Admin</span>
+                  </button>
+                </div>
+
+                {selectedCollege.admins && selectedCollege.admins.length > 0 ? (
+                  <div className="space-y-2.5 divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto pr-1">
+                    {selectedCollege.admins.map((adm) => (
+                      <div key={adm.id} className="pt-2.5 first:pt-0 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">{adm.name}</span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {renderAdminBadge(adm.status)}
+                            {(adm.status === 'PENDING_ACTIVATION' || adm.status === 'INVITATION_EXPIRED') && (
+                              <button
+                                onClick={() => handleResendInvite(adm.id, selectedCollege.name)}
+                                className="p-1 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded transition-colors cursor-pointer"
+                                title="Resend Activation Invitation"
+                              >
+                                <Send className="w-3 h-3" />
+                              </button>
+                            )}
+                            {(adm.status === 'ACTIVE' || adm.status === 'SUSPENDED') && (
+                              <button
+                                onClick={() => handleToggleAdminStatus(adm.id, adm.isActive, adm.name)}
+                                className={`p-1 rounded transition-colors cursor-pointer ${
+                                  adm.isActive
+                                    ? 'text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                                    : 'text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                                }`}
+                                title={adm.isActive ? 'Suspend Administrator' : 'Reactivate Administrator'}
+                              >
+                                {adm.isActive ? <Ban className="w-3 h-3" /> : <UserCheck className="w-3 h-3" />}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-slate-500 font-mono text-[11px] truncate">{adm.email}</div>
+                        {adm.inviteExpiresAt && (
+                          <div className="text-[10px] text-slate-400">
+                            Invite Expiration: {new Date(adm.inviteExpiresAt).toLocaleString()}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : selectedCollege.admin ? (
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedCollege.admin.name}</span>

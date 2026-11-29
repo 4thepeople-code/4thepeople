@@ -51,6 +51,15 @@ function serializeCollegeWithAdmin(college) {
           createdAt: primaryAdmin.createdAt,
         }
       : null,
+    admins: admins.map((u) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      isActive: u.isActive,
+      status: computeAdminStatus(u),
+      inviteExpiresAt: u.inviteExpiresAt,
+      createdAt: u.createdAt,
+    })),
     adminCount: admins.length,
   };
 }
@@ -443,15 +452,6 @@ exports.provisionCollegeAdmin = asyncHandler(async (req, res) => {
 
   if (!college) {
     throw new AppError('College not found', 404);
-  }
-
-  // Check if college already has an active administrator
-  const existingActiveAdmin = college.users.find((u) => u.isActive);
-  if (existingActiveAdmin) {
-    throw new AppError(
-      `College already has an active administrator (${existingActiveAdmin.email}). Suspend or modify the existing administrator before reassigning.`,
-      400
-    );
   }
 
   // Check if email is already in use

@@ -149,12 +149,14 @@ const attendeeQuery = z.object({
 const externalOtpRequestBody = z.object({
   email: email,
   eventId: uuid.optional(),
+  type: z.enum(['SIGN_IN', 'CREATE_ACCOUNT', 'LOGIN', 'REGISTER']).optional(),
 });
 
 const externalOtpVerifyBody = z.object({
   email: email,
   code: z.string().regex(/^\d{6}$/, 'Code must be exactly 6 digits'),
   eventId: uuid.optional(),
+  type: z.enum(['SIGN_IN', 'CREATE_ACCOUNT', 'LOGIN', 'REGISTER']).optional(),
   name: z.string().trim().min(1).max(100).optional(),
   phone: z.string().trim().max(20).optional().nullable(),
   institutionName: z.string().trim().max(200).optional().nullable(),

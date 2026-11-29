@@ -373,13 +373,17 @@ export interface ExternalRegistrationStatusResponse extends RegistrationStatusRe
  */
 export async function requestExternalOtp(
   eventId?: string | null,
-  email?: string
+  email?: string,
+  type?: 'SIGN_IN' | 'CREATE_ACCOUNT' | 'LOGIN' | 'REGISTER'
 ): Promise<{ success: boolean; message: string }> {
-  const payload: { email: string; eventId?: string } = {
+  const payload: { email: string; eventId?: string; type?: string } = {
     email: (email || '').trim().toLowerCase(),
   };
   if (eventId) {
     payload.eventId = eventId;
+  }
+  if (type) {
+    payload.type = type;
   }
   const response = await apiClient.post('/external/otp/request', payload);
   return response.data;
@@ -404,12 +408,14 @@ export async function verifyExternalOtp(
   email: string,
   code: string,
   eventId?: string,
-  profile?: ExternalOtpVerifyProfile
+  profile?: ExternalOtpVerifyProfile,
+  type?: 'SIGN_IN' | 'CREATE_ACCOUNT' | 'LOGIN' | 'REGISTER'
 ): Promise<{ success: boolean; token: string; data?: { token?: string; user?: Record<string, unknown> }; user?: Record<string, unknown> }> {
   const response = await apiClient.post('/external/otp/verify', {
     email: email.trim().toLowerCase(),
     code: code.trim(),
     ...(eventId ? { eventId } : {}),
+    ...(type ? { type } : {}),
     ...(profile ? profile : {}),
   });
   const data = response.data;

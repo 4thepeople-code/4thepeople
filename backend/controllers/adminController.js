@@ -336,6 +336,71 @@ exports.createManager = asyncHandler(async (req, res) => {
 });
 
 /**
+ * POST /admin/admins
+ * Admin-only route to invite a co-administrator
+ */
+exports.createCollegeAdmin = asyncHandler(async (req, res) => {
+  if (!req.collegeId) {
+    throw new AppError('Tenant context required: request must be routed through a college subdomain', 400);
+  }
+
+  const { name, email } = req.body;
+
+  if (!name || !email) {
+    throw new AppError('Name and email are required', 400);
+  }
+
+  const normalizedEmail = email.toLowerCase().trim();
+  const rawInviteToken = crypto.randomBytes(32).toString('hex');
+  const inviteTokenHash = crypto.createHash('sha256').update(rawInviteToken).digest('hex');
+  const inviteExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+
+  let user;
+  try {
+    user = await withTenant(req.collegeId, async (tx) => {
+      const existingUser = await tx.user.findFirst({
+        where: { email: normalizedEmail, collegeId: req.collegeId },
+      });
+
+      if (existingUser) {
+        throw new AppError('User with this email already exists', 409);
+      }
+
+      return await tx.user.create({
+        data: {
+          collegeId: req.collegeId,
+          name: name.trim(),
+          email: normalizedEmail,
+          passwordHash: null,
+          role: 'COLLEGE_ADMIN',
+          isActive: false,
+          inviteTokenHash,
+          inviteExpiresAt,
+        },
+      });
+    });
+  } catch (error) {
+    if (error.code === 'P2002') {
+      throw new AppError('User with this email already exists', 409);
+    }
+    throw error;
+  }
+
+  // Send invitation email OUTSIDE transaction
+  try {
+    await sendInviteEmail(user.email, user.name, rawInviteToken, req.college ? req.college.slug : null);
+  } catch (emailError) {
+    console.error('Failed to send invite email:', emailError);
+  }
+
+  res.status(201).json({
+    success: true,
+    message: 'College administrator invitation sent successfully',
+    user: sanitizeUser(user),
+  });
+});
+
+/**
  * POST /admin/managers/:userId/resend-invite
  * Admin-only route to resend an invitation email
  */

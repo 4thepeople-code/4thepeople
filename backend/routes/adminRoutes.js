@@ -18,6 +18,7 @@ const {
 } = require('../controllers/departmentController');
 const {
   createManager,
+  createCollegeAdmin,
   resendInvite,
   createClub,
   updateClub,
@@ -53,7 +54,10 @@ router.patch('/profile', updateAdminProfile);
 router.post('/profile/avatar', uploadLimiter, singleImage('avatar'), uploadAdminAvatar);
 router.delete('/profile/avatar', uploadLimiter, deleteAdminAvatar);
 
-// Manager invitation routes
+// Administrator and Manager invitation routes
+// POST /admin/admins
+router.post('/admins', inviteLimiter, validate({ body: managerInviteBody }), createCollegeAdmin);
+
 // POST /admin/managers
 router.post('/managers', inviteLimiter, validate({ body: managerInviteBody }), createManager);
 
