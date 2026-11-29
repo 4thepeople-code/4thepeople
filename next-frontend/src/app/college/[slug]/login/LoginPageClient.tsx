@@ -387,10 +387,10 @@ export function LoginPageClient({
 
   return (
     <PublicLayout collegeSlug={slug} collegeName={collegeDisplay}>
-      <div className="college-scope student-scope min-h-[calc(100vh-140px)] bg-[var(--surface-page)] text-[var(--text-primary)] flex items-center justify-center py-10 px-4 sm:px-6 lg:px-8">
-        <div className="w-full max-w-xl space-y-6">
+      <div className="college-scope student-scope min-h-[calc(100vh-140px)] bg-[var(--surface-page)] text-[var(--text-primary)] flex items-center justify-center py-6 sm:py-10 px-3 sm:px-6 lg:px-8">
+        <div className="w-full max-w-xl space-y-4 sm:space-y-6">
           {/* Top Brand Pill Header */}
-          <div className="flex flex-col items-center justify-center gap-3">
+          <div className="flex flex-col items-center justify-center gap-2.5 sm:gap-3">
             <div className="inline-flex items-center gap-3 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-2 shadow-brutal-xs">
               <BrandLogo size="md" variant="dark" />
               <span className="h-9 w-px bg-[var(--border-strong)] opacity-70" />
@@ -415,43 +415,44 @@ export function LoginPageClient({
             </div>
 
             {/* Retro Badge & Heading */}
-            <div className="text-center space-y-2 pt-1">
+            <div className="text-center space-y-1.5 sm:space-y-2 pt-1">
               <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-strong)] shadow-brutal-xs">
                 <GraduationCap className="h-3.5 w-3.5" />
                 <span>Student &amp; Campus Portal</span>
               </div>
 
-              <h1 className="font-campus text-4xl sm:text-5xl uppercase leading-[0.95] tracking-wide text-[var(--text-primary)]">
+              <h1 className="font-campus text-3xl sm:text-4xl md:text-5xl uppercase leading-[0.95] tracking-wide text-[var(--text-primary)]">
                 STUDENT <span className="text-[var(--accent-strong)]">SIGN IN.</span>
               </h1>
 
-              <p className="text-xs font-semibold text-[var(--text-secondary)]">
+              <p className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)]">
                 Access your {collegeDisplay} registrations, RSVPs, and campus events.
               </p>
             </div>
           </div>
 
           {/* Main Card Container */}
-          <div className="p-6 sm:p-8 rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] shadow-brutal-md space-y-6">
+          <div className="p-4 sm:p-8 rounded-2xl sm:rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] shadow-brutal-md space-y-5 sm:space-y-6">
             {/* Sub Mode Toggle: REGISTERED COLLEGE STUDENT vs EXTERNAL GUEST */}
             <div
               role="tablist"
               aria-label="Student sign-in mode"
-              className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] shadow-brutal-xs"
+              className="grid grid-cols-2 gap-1.5 sm:gap-2 p-1 sm:p-1.5 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] shadow-brutal-xs"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={authMode === 'COLLEGE'}
                 onClick={() => switchAuthMode('COLLEGE')}
-                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all min-h-[40px] cursor-pointer ${
                   authMode === 'COLLEGE'
                     ? 'border-2 border-[var(--border-strong)] bg-[var(--surface-inverse)] text-[var(--text-inverse)] shadow-brutal-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card)]'
                 }`}
               >
-                <GraduationCap className="w-4 h-4 shrink-0" />
-                <span>Registered Student</span>
+                <GraduationCap className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span className="sm:hidden">Student</span>
+                <span className="hidden sm:inline">Registered Student</span>
               </button>
 
               <button
@@ -459,23 +460,24 @@ export function LoginPageClient({
                 role="tab"
                 aria-selected={authMode === 'EXTERNAL'}
                 onClick={() => switchAuthMode('EXTERNAL')}
-                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all min-h-[40px] cursor-pointer ${
                   authMode === 'EXTERNAL'
                     ? 'border-2 border-[var(--border-strong)] bg-[var(--surface-inverse)] text-[var(--text-inverse)] shadow-brutal-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card)]'
                 }`}
               >
-                <Globe className="w-4 h-4 shrink-0" />
-                <span>External Guest</span>
+                <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span className="sm:hidden">Guest</span>
+                <span className="hidden sm:inline">External Guest</span>
               </button>
             </div>
 
             {authMode === 'COLLEGE' ? (
               /* TAB 1: REGISTERED COLLEGE STUDENT */
-              <div className="space-y-5">
+              <div className="space-y-4 sm:space-y-5">
                 {/* Account Activated Feedback */}
                 {activated && (
-                  <div className="p-4 rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+                  <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                     <div>
                       <p className="font-extrabold uppercase">Account Activated!</p>
@@ -488,7 +490,7 @@ export function LoginPageClient({
 
                 {/* Error Alert */}
                 {errorMsg && (
-                  <div className="p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+                  <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
                     <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                     <div className="flex-1 space-y-2">
                       <p>{errorMsg}</p>
@@ -498,7 +500,7 @@ export function LoginPageClient({
                           className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3 py-1.5 font-bold uppercase text-[11px] text-[var(--accent-strong)] shadow-brutal-xs hover:bg-[var(--surface-tile)]"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
-                          <span>Activate Your Student Account Now</span>
+                          <span>Activate Account Now</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </Link>
                       )}
@@ -533,7 +535,7 @@ export function LoginPageClient({
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
                         placeholder="e.g. 21A91A0501 or user@lbrce.ac.in"
-                        className="w-full pl-10 pr-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                        className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                         autoComplete="username"
                         disabled={studentLoginMutation.isPending}
                         required
@@ -554,7 +556,7 @@ export function LoginPageClient({
                         href={`/college/${slug}/activate`}
                         className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-strong)] hover:underline"
                       >
-                        First Time Activation?
+                        First Time?
                       </Link>
                     </div>
                     <div className="relative">
@@ -565,7 +567,7 @@ export function LoginPageClient({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••••••"
-                        className="w-full pl-10 pr-11 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                        className="w-full pl-10 pr-11 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                         autoComplete="current-password"
                         disabled={studentLoginMutation.isPending}
                         required
@@ -573,7 +575,7 @@ export function LoginPageClient({
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -582,11 +584,11 @@ export function LoginPageClient({
                   </div>
 
                   {/* Submit Button */}
-                  <div className="pt-2">
+                  <div className="pt-1 sm:pt-2">
                     <button
                       type="submit"
                       disabled={studentLoginMutation.isPending}
-                      className="w-full py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                      className="w-full min-h-[46px] py-3 sm:py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
                     >
                       {studentLoginMutation.isPending ? (
                         <>
@@ -604,8 +606,8 @@ export function LoginPageClient({
                 </form>
 
                 {/* Footer Help Links */}
-                <div className="pt-4 border-t-2 border-[var(--border-soft)] space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+                <div className="pt-3 sm:pt-4 border-t-2 border-[var(--border-soft)] space-y-2 sm:space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs">
                     <span className="text-[var(--text-secondary)] font-medium">
                       First time at {collegeDisplay}?
                     </span>
@@ -618,7 +620,7 @@ export function LoginPageClient({
                     </Link>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs pt-1">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs pt-1">
                     <span className="text-[var(--text-secondary)] font-medium">
                       Explore events without logging in:
                     </span>
@@ -634,19 +636,19 @@ export function LoginPageClient({
               </div>
             ) : (
               /* TAB 2: EXTERNAL GUEST PARTICIPANT */
-              <div className="space-y-5">
+              <div className="space-y-4 sm:space-y-5">
                 {/* External Sub-Tabs: Sign In vs Create Account */}
                 <div
                   role="tablist"
                   aria-label="External authentication options"
-                  className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] shadow-brutal-xs"
+                  className="grid grid-cols-2 gap-1.5 sm:gap-2 p-1 sm:p-1.5 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] shadow-brutal-xs"
                 >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={externalTab === 'SIGN_IN'}
                     onClick={() => switchExternalTab('SIGN_IN')}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all min-h-[38px] cursor-pointer ${
                       externalTab === 'SIGN_IN'
                         ? 'border-2 border-[var(--border-strong)] bg-[var(--surface-inverse)] text-[var(--text-inverse)] shadow-brutal-xs'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card)]'
@@ -661,7 +663,7 @@ export function LoginPageClient({
                     role="tab"
                     aria-selected={externalTab === 'CREATE_ACCOUNT'}
                     onClick={() => switchExternalTab('CREATE_ACCOUNT')}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all min-h-[38px] cursor-pointer ${
                       externalTab === 'CREATE_ACCOUNT'
                         ? 'border-2 border-[var(--border-strong)] bg-[var(--surface-inverse)] text-[var(--text-inverse)] shadow-brutal-xs'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card)]'
@@ -673,14 +675,14 @@ export function LoginPageClient({
                 </div>
 
                 {externalError && (
-                  <div className="p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+                  <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
                     <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                     <p>{externalError}</p>
                   </div>
                 )}
 
                 {externalInfo && (
-                  <div className="p-4 rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+                  <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                     <p>{externalInfo}</p>
                   </div>
@@ -688,7 +690,7 @@ export function LoginPageClient({
 
                 {externalStep === 'OTP' ? (
                   /* EXTERNAL STEP 2: OTP VERIFICATION */
-                  <form onSubmit={handleVerifyExternalOtp} className="space-y-5">
+                  <form onSubmit={handleVerifyExternalOtp} className="space-y-4 sm:space-y-5">
                     <div className="flex items-center justify-between gap-2 pb-1">
                       <button
                         type="button"
@@ -710,7 +712,7 @@ export function LoginPageClient({
                       <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
                         Enter 6-Digit Verification Code
                       </label>
-                      <div className="flex items-center justify-center gap-2 sm:gap-2.5 pt-1">
+                      <div className="flex items-center justify-center gap-1.5 sm:gap-2.5 pt-1">
                         {otpDigits.map((digit, idx) => (
                           <input
                             key={idx}
@@ -725,7 +727,7 @@ export function LoginPageClient({
                             onKeyDown={(e) => handleOtpKeyDown(idx, e)}
                             onPaste={handleOtpPaste}
                             disabled={isVerifyingOtp}
-                            className="w-10 h-12 sm:w-12 sm:h-14 text-center text-xl font-mono font-black rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-primary)] shadow-brutal-xs transition-all focus:outline-hidden focus:border-[var(--accent-strong)]"
+                            className="w-9 h-11 sm:w-12 sm:h-14 text-center text-lg sm:text-xl font-mono font-black rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-primary)] shadow-brutal-xs transition-all focus:outline-hidden focus:border-[var(--accent-strong)]"
                             aria-label={`Digit ${idx + 1}`}
                           />
                         ))}
@@ -750,7 +752,7 @@ export function LoginPageClient({
                     <button
                       type="submit"
                       disabled={isVerifyingOtp || otpDigits.join('').length !== 6}
-                      className="w-full py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                      className="w-full min-h-[46px] py-3 sm:py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
                     >
                       {isVerifyingOtp ? (
                         <>
@@ -787,7 +789,7 @@ export function LoginPageClient({
                           value={extSignInEmail}
                           onChange={(e) => setExtSignInEmail(e.target.value)}
                           placeholder="e.g. participant@gmail.com"
-                          className="w-full pl-10 pr-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                          className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                           autoComplete="email"
                           disabled={isRequestingOtp}
                           required
@@ -798,7 +800,7 @@ export function LoginPageClient({
                     <button
                       type="submit"
                       disabled={isRequestingOtp}
-                      className="w-full py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                      className="w-full min-h-[46px] py-3 sm:py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
                     >
                       {isRequestingOtp ? (
                         <>
@@ -847,7 +849,7 @@ export function LoginPageClient({
                             value={extFullName}
                             onChange={(e) => setExtFullName(e.target.value)}
                             placeholder="e.g. Priya Sharma"
-                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                            className="w-full pl-10 pr-3 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                             autoComplete="name"
                             required
                           />
@@ -869,7 +871,7 @@ export function LoginPageClient({
                             value={extCreateEmail}
                             onChange={(e) => setExtCreateEmail(e.target.value)}
                             placeholder="e.g. priya@gmail.com"
-                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                            className="w-full pl-10 pr-3 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                             autoComplete="email"
                             required
                           />
@@ -891,7 +893,7 @@ export function LoginPageClient({
                             value={extRollNumber}
                             onChange={(e) => setExtRollNumber(e.target.value)}
                             placeholder="e.g. 21CS101"
-                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                            className="w-full pl-10 pr-3 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                             required
                           />
                         </div>
@@ -912,7 +914,7 @@ export function LoginPageClient({
                             value={extDepartment}
                             onChange={(e) => setExtDepartment(e.target.value)}
                             placeholder="e.g. Computer Science"
-                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                            className="w-full pl-10 pr-3 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                             required
                           />
                         </div>
@@ -929,7 +931,7 @@ export function LoginPageClient({
                           id="ext-gender"
                           value={extGender}
                           onChange={(e) => setExtGender(e.target.value)}
-                          className="w-full px-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                          className="w-full px-3 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                           required
                         >
                           <option value="">Select Gender</option>
@@ -951,7 +953,7 @@ export function LoginPageClient({
                           id="ext-year"
                           value={extYearOfStudy}
                           onChange={(e) => setExtYearOfStudy(e.target.value)}
-                          className="w-full px-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                          className="w-full px-3 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                           required
                         >
                           <option value="">Select Year</option>
@@ -979,7 +981,7 @@ export function LoginPageClient({
                             value={extInstitution}
                             onChange={(e) => setExtInstitution(e.target.value)}
                             placeholder="College / University Name"
-                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                            className="w-full pl-10 pr-3 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                             autoComplete="organization"
                             required
                           />
@@ -1001,7 +1003,7 @@ export function LoginPageClient({
                             value={extPhone}
                             onChange={(e) => setExtPhone(e.target.value)}
                             placeholder="+91 9876543210"
-                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                            className="w-full pl-10 pr-3 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                             autoComplete="tel"
                             required
                           />
@@ -1012,7 +1014,7 @@ export function LoginPageClient({
                     <button
                       type="submit"
                       disabled={isRequestingOtp}
-                      className="w-full py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                      className="w-full min-h-[46px] py-3 sm:py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
                     >
                       {isRequestingOtp ? (
                         <>

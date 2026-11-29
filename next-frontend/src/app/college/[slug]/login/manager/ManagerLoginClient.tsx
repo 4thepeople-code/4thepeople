@@ -184,10 +184,10 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
 
   return (
     <PublicLayout collegeSlug={slug} collegeName={collegeDisplay}>
-      <div className="college-scope min-h-[calc(100vh-140px)] bg-[var(--surface-page)] text-[var(--text-primary)] flex items-center justify-center py-10 px-4 sm:px-6 lg:px-8">
-        <div className="w-full max-w-lg space-y-6">
+      <div className="college-scope min-h-[calc(100vh-140px)] bg-[var(--surface-page)] text-[var(--text-primary)] flex items-center justify-center py-6 sm:py-10 px-3 sm:px-6 lg:px-8">
+        <div className="w-full max-w-lg space-y-4 sm:space-y-6">
           {/* Top Brand Pill Header */}
-          <div className="flex flex-col items-center justify-center gap-3">
+          <div className="flex flex-col items-center justify-center gap-2.5 sm:gap-3">
             <div className="inline-flex items-center gap-3 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-2 shadow-brutal-xs">
               <BrandLogo size="md" variant="dark" />
               <span className="h-9 w-px bg-[var(--border-strong)] opacity-70" />
@@ -212,34 +212,34 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
             </div>
 
             {/* Retro Badge & Heading */}
-            <div className="text-center space-y-2 pt-1">
+            <div className="text-center space-y-1.5 sm:space-y-2 pt-1">
               <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-strong)] shadow-brutal-xs">
                 <Building2 className="h-3.5 w-3.5" />
                 <span>Club Manager Workspace</span>
               </div>
 
-              <h1 className="font-campus text-4xl sm:text-5xl uppercase leading-[0.95] tracking-wide text-[var(--text-primary)]">
+              <h1 className="font-campus text-3xl sm:text-4xl md:text-5xl uppercase leading-[0.95] tracking-wide text-[var(--text-primary)]">
                 MANAGER <span className="text-[var(--accent-strong)]">SIGN IN.</span>
               </h1>
 
-              <p className="text-xs font-semibold text-[var(--text-secondary)]">
+              <p className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)]">
                 Manage club rosters, publish campus events, and oversee registrations at {collegeDisplay}.
               </p>
             </div>
           </div>
 
           {/* Main Card Container */}
-          <div className="p-6 sm:p-8 rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] shadow-brutal-md space-y-6">
+          <div className="p-4 sm:p-8 rounded-2xl sm:rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] shadow-brutal-md space-y-5 sm:space-y-6">
             {/* Feedback Notifications */}
             {errorMsg && (
-              <div className="p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+              <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
                 <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <p>{errorMsg}</p>
               </div>
             )}
 
             {successMsg && (
-              <div className="p-4 rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+              <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                 <p>{successMsg}</p>
               </div>
@@ -266,7 +266,7 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
                       required
                       autoComplete="email"
                       disabled={managerLoginMutation.isPending}
-                      className="w-full pl-10 pr-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                      className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                     />
                   </div>
                 </div>
@@ -302,12 +302,12 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
                       required
                       autoComplete="current-password"
                       disabled={managerLoginMutation.isPending}
-                      className="w-full pl-10 pr-11 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                      className="w-full pl-10 pr-11 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -315,11 +315,11 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
                   </div>
                 </div>
 
-                <div className="pt-2">
+                <div className="pt-1 sm:pt-2">
                   <button
                     type="submit"
                     disabled={managerLoginMutation.isPending}
-                    className="w-full py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                    className="w-full min-h-[46px] py-3 sm:py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
                   >
                     {managerLoginMutation.isPending ? (
                       <>
@@ -339,7 +339,7 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
               /* FORGOT PASSWORD: STEP 1 (REQUEST OTP) */
               <form onSubmit={handleSendOtp} className="space-y-4">
                 <div className="space-y-1">
-                  <h2 className="text-base font-extrabold uppercase text-[var(--text-primary)]">
+                  <h2 className="text-sm sm:text-base font-extrabold uppercase text-[var(--text-primary)]">
                     Reset Manager Password
                   </h2>
                   <p className="text-xs font-medium text-[var(--text-secondary)]">
@@ -365,12 +365,12 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
                       required
                       autoComplete="email"
                       disabled={forgotPasswordMutation.isPending}
-                      className="w-full pl-10 pr-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                      className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 pt-2">
+                <div className="flex items-center gap-2 sm:gap-3 pt-1 sm:pt-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -378,14 +378,14 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
                       setErrorMsg('');
                       setSuccessMsg('');
                     }}
-                    className="flex-1 py-3 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-primary)] font-bold text-xs uppercase tracking-wider shadow-brutal-xs hover:bg-[var(--surface-card)] cursor-pointer"
+                    className="flex-1 min-h-[44px] py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-primary)] font-bold text-xs uppercase tracking-wider shadow-brutal-xs hover:bg-[var(--surface-card)] cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={forgotPasswordMutation.isPending}
-                    className="flex-1 py-3 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 cursor-pointer disabled:opacity-50"
+                    className="flex-1 min-h-[44px] py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 cursor-pointer disabled:opacity-50"
                   >
                     {forgotPasswordMutation.isPending ? (
                       <>
@@ -405,7 +405,7 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
               /* FORGOT PASSWORD: STEP 2 (VERIFY OTP & SET PASSWORD) */
               <form onSubmit={handleResetPassword} className="space-y-4">
                 <div className="space-y-1">
-                  <h2 className="text-base font-extrabold uppercase text-[var(--text-primary)]">
+                  <h2 className="text-sm sm:text-base font-extrabold uppercase text-[var(--text-primary)]">
                     Create New Password
                   </h2>
                   <p className="text-xs font-medium text-[var(--text-secondary)]">
@@ -430,7 +430,7 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
                       onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
                       placeholder="123456"
                       required
-                      className="w-full pl-10 pr-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-mono font-bold tracking-widest text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                      className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-mono font-bold tracking-widest text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                     />
                   </div>
                 </div>
@@ -453,12 +453,12 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
                       required
                       autoComplete="new-password"
                       disabled={resetPasswordMutation.isPending}
-                      className="w-full pl-10 pr-11 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                      className="w-full pl-10 pr-11 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                     />
                     <button
                       type="button"
                       onClick={() => setShowNewPassword(!showNewPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                       aria-label={showNewPassword ? 'Hide password' : 'Show password'}
                     >
                       {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -466,21 +466,21 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 pt-2">
+                <div className="flex items-center gap-2 sm:gap-3 pt-1 sm:pt-2">
                   <button
                     type="button"
                     onClick={() => {
                       setOtpSent(false);
                       setErrorMsg('');
                     }}
-                    className="flex-1 py-3 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-primary)] font-bold text-xs uppercase tracking-wider shadow-brutal-xs hover:bg-[var(--surface-card)] cursor-pointer"
+                    className="flex-1 min-h-[44px] py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-primary)] font-bold text-xs uppercase tracking-wider shadow-brutal-xs hover:bg-[var(--surface-card)] cursor-pointer"
                   >
                     Back
                   </button>
                   <button
                     type="submit"
                     disabled={resetPasswordMutation.isPending}
-                    className="flex-1 py-3 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 cursor-pointer disabled:opacity-50"
+                    className="flex-1 min-h-[44px] py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 cursor-pointer disabled:opacity-50"
                   >
                     {resetPasswordMutation.isPending ? (
                       <>
@@ -499,8 +499,8 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
             )}
 
             {/* Footer Help Links */}
-            <div className="pt-4 border-t-2 border-[var(--border-soft)] space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+            <div className="pt-3 sm:pt-4 border-t-2 border-[var(--border-soft)] space-y-2 sm:space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs">
                 <span className="text-[var(--text-secondary)] font-medium">
                   Are you a student?
                 </span>
@@ -513,7 +513,7 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
                 </Link>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs pt-1">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs pt-1">
                 <span className="text-[var(--text-secondary)] font-medium">
                   Back to campus home:
                 </span>

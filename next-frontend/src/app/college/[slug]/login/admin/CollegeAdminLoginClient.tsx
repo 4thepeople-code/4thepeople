@@ -10,7 +10,6 @@ import BrandLogo from '@/components/landing/BrandLogo';
 import { LBRCE_LOGO_URL } from '@/components/public/PublicNavbar';
 import CollegeAuthRoleTabs from '@/components/college/CollegeAuthRoleTabs';
 import {
-  Shield,
   ShieldCheck,
   Mail,
   Lock,
@@ -97,10 +96,10 @@ export function CollegeAdminLoginClient({ slug, initialReturnUrl }: CollegeAdmin
 
   return (
     <PublicLayout collegeSlug={slug} collegeName={collegeDisplay}>
-      <div className="college-scope min-h-[calc(100vh-140px)] bg-[var(--surface-page)] text-[var(--text-primary)] flex items-center justify-center py-10 px-4 sm:px-6 lg:px-8">
-        <div className="w-full max-w-lg space-y-6">
+      <div className="college-scope min-h-[calc(100vh-140px)] bg-[var(--surface-page)] text-[var(--text-primary)] flex items-center justify-center py-6 sm:py-10 px-3 sm:px-6 lg:px-8">
+        <div className="w-full max-w-lg space-y-4 sm:space-y-6">
           {/* Top Brand Pill Header */}
-          <div className="flex flex-col items-center justify-center gap-3">
+          <div className="flex flex-col items-center justify-center gap-2.5 sm:gap-3">
             <div className="inline-flex items-center gap-3 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-2 shadow-brutal-xs">
               <BrandLogo size="md" variant="dark" />
               <span className="h-9 w-px bg-[var(--border-strong)] opacity-70" />
@@ -125,34 +124,34 @@ export function CollegeAdminLoginClient({ slug, initialReturnUrl }: CollegeAdmin
             </div>
 
             {/* Retro Badge & Heading */}
-            <div className="text-center space-y-2 pt-1">
+            <div className="text-center space-y-1.5 sm:space-y-2 pt-1">
               <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-strong)] shadow-brutal-xs">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>College Governance Portal</span>
               </div>
 
-              <h1 className="font-campus text-4xl sm:text-5xl uppercase leading-[0.95] tracking-wide text-[var(--text-primary)]">
+              <h1 className="font-campus text-3xl sm:text-4xl md:text-5xl uppercase leading-[0.95] tracking-wide text-[var(--text-primary)]">
                 COLLEGE ADMIN <span className="text-[var(--accent-strong)]">SIGN IN.</span>
               </h1>
 
-              <p className="text-xs font-semibold text-[var(--text-secondary)]">
+              <p className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)]">
                 Institutional governance, student rosters, and club management for {collegeDisplay}.
               </p>
             </div>
           </div>
 
           {/* Main Card Container */}
-          <div className="p-6 sm:p-8 rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] shadow-brutal-md space-y-6">
+          <div className="p-4 sm:p-8 rounded-2xl sm:rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] shadow-brutal-md space-y-5 sm:space-y-6">
             {/* Feedback Notifications */}
             {errorMsg && (
-              <div className="p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+              <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
                 <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <p>{errorMsg}</p>
               </div>
             )}
 
             {successMsg && (
-              <div className="p-4 rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+              <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                 <p>{successMsg}</p>
               </div>
@@ -178,7 +177,7 @@ export function CollegeAdminLoginClient({ slug, initialReturnUrl }: CollegeAdmin
                     required
                     autoComplete="email"
                     disabled={adminLoginMutation.isPending}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                    className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                   />
                 </div>
               </div>
@@ -201,12 +200,12 @@ export function CollegeAdminLoginClient({ slug, initialReturnUrl }: CollegeAdmin
                     required
                     autoComplete="current-password"
                     disabled={adminLoginMutation.isPending}
-                    className="w-full pl-10 pr-11 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                    className="w-full pl-10 pr-11 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -214,11 +213,11 @@ export function CollegeAdminLoginClient({ slug, initialReturnUrl }: CollegeAdmin
                 </div>
               </div>
 
-              <div className="pt-2">
+              <div className="pt-1 sm:pt-2">
                 <button
                   type="submit"
                   disabled={adminLoginMutation.isPending}
-                  className="w-full py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                  className="w-full min-h-[46px] py-3 sm:py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
                 >
                   {adminLoginMutation.isPending ? (
                     <>
@@ -236,26 +235,26 @@ export function CollegeAdminLoginClient({ slug, initialReturnUrl }: CollegeAdmin
             </form>
 
             {/* Other Portals / Quick Navigation */}
-            <div className="pt-4 border-t-2 border-[var(--border-soft)] space-y-3">
+            <div className="pt-3 sm:pt-4 border-t-2 border-[var(--border-soft)] space-y-2 sm:space-y-3">
               <div className="grid grid-cols-2 gap-2 sm:gap-3">
                 <Link
                   href={`/college/${slug}/login`}
-                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-primary)] hover:bg-[var(--surface-card)] text-xs font-bold uppercase tracking-wider shadow-brutal-xs transition-transform hover:-translate-y-0.5"
+                  className="flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2 sm:px-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-primary)] hover:bg-[var(--surface-card)] text-[11px] sm:text-xs font-bold uppercase tracking-wider shadow-brutal-xs transition-transform hover:-translate-y-0.5 min-h-[40px]"
                 >
-                  <GraduationCap className="w-4 h-4 text-[var(--accent-strong)]" />
+                  <GraduationCap className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--accent-strong)]" />
                   <span>Student Portal</span>
                 </Link>
 
                 <Link
                   href={`/college/${slug}/login/manager`}
-                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-primary)] hover:bg-[var(--surface-card)] text-xs font-bold uppercase tracking-wider shadow-brutal-xs transition-transform hover:-translate-y-0.5"
+                  className="flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2 sm:px-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-primary)] hover:bg-[var(--surface-card)] text-[11px] sm:text-xs font-bold uppercase tracking-wider shadow-brutal-xs transition-transform hover:-translate-y-0.5 min-h-[40px]"
                 >
-                  <Building2 className="w-4 h-4 text-[var(--accent-strong)]" />
+                  <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--accent-strong)]" />
                   <span>Manager Portal</span>
                 </Link>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs pt-1">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs pt-1">
                 <span className="text-[var(--text-secondary)] font-medium">
                   Need to view public events?
                 </span>

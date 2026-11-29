@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -9,17 +10,10 @@ import {
   useInitialPlatformSetupMutation,
 } from '@/lib/api/auth';
 import QRCodeDisplay from '@/components/platform/QRCodeDisplay';
-import {
-  AuthShell,
-  AuthAlert,
-  AuthPasswordInput,
-  authInputBaseClass,
-  authInputWithIconClass,
-  authPrimaryButtonClass,
-  authSecondaryButtonClass,
-} from '@/components/auth/AuthShell';
+import BrandLogo from '@/components/landing/BrandLogo';
 import {
   Shield,
+  ShieldCheck,
   KeyRound,
   Mail,
   User,
@@ -27,7 +21,12 @@ import {
   Copy,
   Check,
   Sparkles,
-  CheckCircle2,
+  ArrowRight,
+  ArrowLeft,
+  AlertCircle,
+  Eye,
+  EyeOff,
+  Lock,
 } from 'lucide-react';
 
 type LoginStep = 'CREDENTIALS' | 'TOTP_VERIFY' | 'TOTP_SETUP' | 'INITIAL_SETUP_FORM' | 'INITIAL_SETUP_TOTP';
@@ -46,6 +45,7 @@ export function PlatformAdminLoginClient() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [totpCode, setTotpCode] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
@@ -133,7 +133,6 @@ export function PlatformAdminLoginClient() {
       setValidationError('Please enter the 6-digit code to confirm.');
       return;
     }
-    // Already authenticated with cookie set during setup-initial; navigate to admin
     login(
       {
         id: 'platform-root-admin',
@@ -269,412 +268,466 @@ export function PlatformAdminLoginClient() {
     (initialSetupMutation.error as { response?: { data?: { message?: string } } })?.response?.data?.message ||
     (loginMutation.error instanceof Error ? loginMutation.error.message : null);
 
-  const shellMeta = (() => {
-    switch (step) {
-      case 'INITIAL_SETUP_FORM':
-        return {
-          badgeLabel: 'FIRST-TIME SETUP',
-          title: 'Initialize Platform Owner',
-          subtitle: 'Create the primary Platform Admin account to initialize 4thepeople.',
-        };
-      case 'INITIAL_SETUP_TOTP':
-      case 'TOTP_SETUP':
-        return {
-          badgeLabel: 'PLATFORM ADMIN 2FA',
-          title: 'Set up two-factor auth',
-          subtitle: 'Scan the QR code with Google Authenticator, 1Password, or Authy.',
-        };
-      case 'TOTP_VERIFY':
-        return {
-          badgeLabel: 'PLATFORM ADMIN 2FA',
-          title: 'Two-factor verification',
-          subtitle: `Enter the 6-digit authenticator code for ${email}.`,
-        };
-      default:
-        return {
-          badgeLabel: 'PLATFORM ADMIN',
-          title: (
-            <>
-              Platform{' '}
-              <span className="font-serif italic font-normal text-[#4f46e8] dark:text-[#8183ff]">
-                Admin.
-              </span>
-            </>
-          ),
-          subtitle: 'Sign in with your master administrator credentials.',
-        };
-    }
-  })();
-
   return (
-    <AuthShell
-      sectionIndex="04"
-      sectionLabel="PLATFORM OPERATIONS"
-      workspaceLabel="admin.4thepeople.in"
-      backHref="/"
-      backLabel="Back to Public Directory"
-      badgeLabel={shellMeta.badgeLabel}
-      heroTitle={
-        <>
-          Multi-tenant command{' '}
-          <span className="font-serif italic font-normal text-[#8183ff]">
-            center.
-          </span>
-        </>
-      }
-      heroDescription="Cryptographically isolated platform administration for institution onboarding, security policies, and global operations."
-      title={shellMeta.title}
-      subtitle={shellMeta.subtitle}
-      footer={
-        <div className="text-[11px] text-[#4b5060] dark:text-[#a7acbb] text-center flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-2 border-t border-[#16181d]/10 dark:border-white/10">
-          <span className="inline-flex items-center gap-1">
-            <Shield className="w-3 h-3 text-[#4f46e8] dark:text-[#8183ff]" />
-            <span>Host-Only Cookie</span>
-          </span>
-          <span>&bull;</span>
-          <span>Anti-Replay Cache Active</span>
-          <span>&bull;</span>
-          <span>IP Throttled</span>
+    <div className="college-scope min-h-screen bg-[var(--surface-page)] text-[var(--text-primary)] flex items-center justify-center py-6 sm:py-12 px-3 sm:px-6 lg:px-8">
+      <div className="w-full max-w-lg space-y-4 sm:space-y-6">
+        {/* Top Master Brand Pill */}
+        <div className="flex flex-col items-center justify-center gap-3">
+          <div className="inline-flex items-center gap-3 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-2 shadow-brutal-xs">
+            <BrandLogo size="md" variant="dark" />
+            <span className="h-9 w-px bg-[var(--border-strong)] opacity-70" />
+            <div className="flex items-center gap-1.5 text-[var(--accent-strong)]">
+              <Shield className="w-5 h-5" />
+              <span className="font-display text-[10px] font-black uppercase tracking-wider text-[var(--accent-strong)] text-center leading-none">
+                SUPER ADMIN
+              </span>
+            </div>
+          </div>
+
+          {/* Retro Badge & Heading */}
+          <div className="text-center space-y-2 pt-1">
+            <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-strong)] shadow-brutal-xs">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>
+                {step === 'INITIAL_SETUP_FORM'
+                  ? 'First-Time Platform Setup'
+                  : step === 'TOTP_VERIFY' || step === 'TOTP_SETUP'
+                  ? 'Two-Factor Authentication'
+                  : 'Master Command Center'}
+              </span>
+            </div>
+
+            <h1 className="font-campus text-3xl sm:text-4xl md:text-5xl uppercase leading-[0.95] tracking-wide text-[var(--text-primary)]">
+              SUPER ADMIN <span className="text-[var(--accent-strong)]">PORTAL.</span>
+            </h1>
+
+            <p className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] max-w-md mx-auto">
+              Cryptographically isolated platform administration for institution governance &amp; global operations.
+            </p>
+          </div>
         </div>
-      }
-    >
-      {statusLoading ? (
-        <div className="py-10 text-center text-[#4b5060] dark:text-[#a7acbb]">
-          <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#4f46e8] dark:text-[#8183ff] mb-2.5" />
-          <p className="text-xs font-medium">Checking platform initialization status...</p>
-        </div>
-      ) : (
-        <div className="space-y-5">
-          {errorMessage && <AuthAlert variant="error">{errorMessage}</AuthAlert>}
 
-          {/* 1. INITIAL SETUP WIZARD (When 0 Admins Exist) */}
-          {step === 'INITIAL_SETUP_FORM' && (
-            <form onSubmit={handleInitialSetupSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="setupName"
-                  className="block text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7]"
-                >
-                  Full Name
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4b5060]/70 dark:text-[#a7acbb]/70 pointer-events-none" />
-                  <input
-                    id="setupName"
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Irfan Jan Khan"
-                    required
-                    className={authInputWithIconClass}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="setupEmail"
-                  className="block text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7]"
-                >
-                  Email Address
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4b5060]/70 dark:text-[#a7acbb]/70 pointer-events-none" />
-                  <input
-                    id="setupEmail"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@4thepeople.in"
-                    required
-                    className={authInputWithIconClass}
-                  />
-                </div>
-              </div>
-
-              <AuthPasswordInput
-                id="setupPassword"
-                label="Master Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
-                autoComplete="new-password"
-              />
-
-              <div className="pt-1">
-                <button
-                  type="submit"
-                  disabled={initialSetupMutation.isPending}
-                  className={authPrimaryButtonClass}
-                >
-                  {initialSetupMutation.isPending ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Initializing Platform...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-4 h-4" />
-                      <span>Initialize Super-Admin</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* 2. INITIAL SETUP TOTP (Show QR Code on Screen) */}
-          {step === 'INITIAL_SETUP_TOTP' && setupData && (
-            <div className="space-y-5 text-center">
-              {setupData.otpauthUrl && (
-                <div className="flex justify-center py-1">
-                  <QRCodeDisplay value={setupData.otpauthUrl} size={184} />
+        {/* Main Card Container */}
+        <div className="p-4 sm:p-8 rounded-2xl sm:rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] shadow-brutal-md space-y-5 sm:space-y-6">
+          {statusLoading ? (
+            <div className="py-10 text-center text-[var(--text-secondary)]">
+              <Loader2 className="w-6 h-6 animate-spin mx-auto text-[var(--accent-strong)] mb-2.5" />
+              <p className="text-xs font-medium">Checking platform initialization status...</p>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {errorMessage && (
+                <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+                  <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                  <p>{errorMessage}</p>
                 </div>
               )}
 
-              <div className="text-left bg-[#faf7f2] dark:bg-[#0d0f14] p-3 rounded-xl border border-[#16181d]/10 dark:border-white/10">
-                <span className="text-[11px] font-semibold text-[#4b5060] dark:text-[#a7acbb] block mb-1">
-                  Manual Entry Secret Key:
-                </span>
-                <div className="flex items-center gap-2">
-                  <code className="text-xs font-mono font-bold text-[#4f46e8] dark:text-[#8183ff] flex-1 break-all select-all">
-                    {setupData.secret}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyKey(setupData.secret || '')}
-                    className="px-2.5 py-1 bg-white dark:bg-[#14171f] rounded-lg text-[11px] font-semibold border border-[#16181d]/12 dark:border-white/12 flex items-center gap-1 shrink-0 cursor-pointer"
-                  >
-                    {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedKey ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-              </div>
+              {/* 1. INITIAL SETUP WIZARD (When 0 Admins Exist) */}
+              {step === 'INITIAL_SETUP_FORM' && (
+                <form onSubmit={handleInitialSetupSubmit} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="setupName"
+                      className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                    >
+                      Full Name
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+                      <input
+                        id="setupName"
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="e.g. Master Administrator"
+                        required
+                        className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                      />
+                    </div>
+                  </div>
 
-              {setupData.liveCode && (
-                <div className="p-3 bg-[#ececfd]/70 dark:bg-[#6366f1]/15 border border-[#4f46e8]/20 dark:border-[#8183ff]/25 rounded-xl flex items-center justify-between text-left">
-                  <div>
-                    <span className="text-[10px] text-[#4f46e8] dark:text-[#8183ff] font-semibold block uppercase tracking-wider">
-                      Current Test Code
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="setupEmail"
+                      className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                    >
+                      Email Address
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+                      <input
+                        id="setupEmail"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="admin@4thepeople.in"
+                        required
+                        className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="setupPassword"
+                      className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                    >
+                      Master Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+                      <input
+                        id="setupPassword"
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Minimum 8 characters"
+                        required
+                        className="w-full pl-10 pr-10 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      disabled={initialSetupMutation.isPending}
+                      className="w-full min-h-[46px] py-3 sm:py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      {initialSetupMutation.isPending ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Initializing Platform...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-4 h-4" />
+                          <span>Initialize Super-Admin</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* 2. INITIAL SETUP TOTP (Show QR Code) */}
+              {step === 'INITIAL_SETUP_TOTP' && setupData && (
+                <div className="space-y-5 text-center">
+                  {setupData.otpauthUrl && (
+                    <div className="flex justify-center py-1">
+                      <QRCodeDisplay value={setupData.otpauthUrl} size={184} />
+                    </div>
+                  )}
+
+                  <div className="text-left bg-[var(--surface-tile)] p-3.5 rounded-2xl border-2 border-[var(--border-strong)] shadow-brutal-xs">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] block mb-1">
+                      Manual Entry Secret Key:
                     </span>
-                    <span className="text-lg font-mono font-extrabold text-[#4338ca] dark:text-[#a5b4fc]">
-                      {setupData.liveCode}
+                    <div className="flex items-center gap-2">
+                      <code className="text-xs font-mono font-bold text-[var(--accent-strong)] flex-1 break-all select-all">
+                        {setupData.secret}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyKey(setupData.secret || '')}
+                        className="px-2.5 py-1 bg-[var(--surface-card)] rounded-lg text-xs font-bold uppercase border-2 border-[var(--border-strong)] shadow-brutal-xs flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedKey ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleInitialSetupTotpConfirm} className="space-y-4">
+                    <div className="space-y-1.5 text-left">
+                      <label
+                        htmlFor="initTotp"
+                        className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                      >
+                        Enter 6-Digit Authenticator Code
+                      </label>
+                      <input
+                        id="initTotp"
+                        type="text"
+                        maxLength={6}
+                        inputMode="numeric"
+                        value={totpCode}
+                        onChange={handleTotpChange}
+                        placeholder="123456"
+                        required
+                        className="w-full py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] font-mono text-center text-xl font-bold tracking-[0.3em] text-[var(--text-primary)] shadow-brutal-xs focus:outline-hidden focus:border-[var(--accent-strong)]"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={totpCode.length !== 6}
+                      className="w-full min-h-[46px] py-3 sm:py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      <span>Confirm &amp; Launch Admin Portal</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </form>
+                </div>
+              )}
+
+              {/* 3. STANDARD CREDENTIALS STEP */}
+              {step === 'CREDENTIALS' && (
+                <form onSubmit={handleCredentialsSubmit} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="adminEmail"
+                      className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                    >
+                      Administrator Email
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+                      <input
+                        id="adminEmail"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="admin@4thepeople.in"
+                        required
+                        autoComplete="email"
+                        disabled={loginMutation.isPending}
+                        className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="adminPassword"
+                      className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                    >
+                      Master Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+                      <input
+                        id="adminPassword"
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••••••"
+                        required
+                        autoComplete="current-password"
+                        disabled={loginMutation.isPending}
+                        className="w-full pl-10 pr-10 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      disabled={loginMutation.isPending}
+                      className="w-full min-h-[46px] py-3 sm:py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      {loginMutation.isPending ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Verifying Credentials...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Continue to Two-Factor Auth</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* 4. TOTP VERIFY STEP */}
+              {step === 'TOTP_VERIFY' && (
+                <form onSubmit={handleTotpVerifySubmit} className="space-y-4">
+                  <div className="flex items-center justify-between pb-1">
+                    <button
+                      type="button"
+                      onClick={() => setStep('CREDENTIALS')}
+                      className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-strong)] hover:underline cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Back to Login</span>
+                    </button>
+                    <span className="text-xs font-mono font-bold text-[var(--text-primary)] truncate">
+                      {email}
                     </span>
                   </div>
-                  <span className="text-[10px] text-[#4f46e8] dark:text-[#8183ff] font-mono">
-                    valid ~{setupData.secondsRemaining || 30}s
-                  </span>
-                </div>
-              )}
 
-              <form onSubmit={handleInitialSetupTotpConfirm} className="space-y-4">
-                <div className="space-y-1.5 text-left">
-                  <label
-                    htmlFor="initTotp"
-                    className="block text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7]"
-                  >
-                    Enter 6-digit Code to Confirm Setup
-                  </label>
-                  <input
-                    id="initTotp"
-                    type="text"
-                    maxLength={6}
-                    inputMode="numeric"
-                    value={totpCode}
-                    onChange={handleTotpChange}
-                    placeholder="000000"
-                    className={`${authInputBaseClass} py-2.5 text-center font-mono text-xl tracking-[0.4em] font-bold`}
-                    required
-                  />
-                </div>
+                  <div className="space-y-2 text-center">
+                    <label
+                      htmlFor="totpCode"
+                      className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                    >
+                      Enter 6-Digit Authenticator Code
+                    </label>
+                    <div className="relative max-w-[240px] mx-auto">
+                      <KeyRound className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+                      <input
+                        id="totpCode"
+                        type="text"
+                        maxLength={6}
+                        inputMode="numeric"
+                        value={totpCode}
+                        onChange={handleTotpChange}
+                        placeholder="123456"
+                        autoFocus
+                        required
+                        className="w-full pl-9 pr-3 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] font-mono text-center text-xl font-bold tracking-[0.3em] text-[var(--text-primary)] shadow-brutal-xs focus:outline-hidden focus:border-[var(--accent-strong)]"
+                      />
+                    </div>
+                  </div>
 
-                <button type="submit" className={authPrimaryButtonClass}>
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Confirm & Enter Platform Dashboard</span>
-                </button>
-              </form>
-            </div>
-          )}
-
-          {/* 3. STEP 1: CREDENTIALS (Email & Password Only) */}
-          {step === 'CREDENTIALS' && (
-            <form onSubmit={handleCredentialsSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="adminEmail"
-                  className="block text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7]"
-                >
-                  Platform Admin Email
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4b5060]/70 dark:text-[#a7acbb]/70 pointer-events-none" />
-                  <input
-                    id="adminEmail"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@4thepeople.in"
-                    autoComplete="email"
-                    disabled={loginMutation.isPending}
-                    required
-                    className={authInputWithIconClass}
-                  />
-                </div>
-              </div>
-
-              <AuthPasswordInput
-                id="adminPassword"
-                label="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={loginMutation.isPending}
-                autoComplete="current-password"
-              />
-
-              <div className="pt-1">
-                <button
-                  type="submit"
-                  disabled={loginMutation.isPending}
-                  className={authPrimaryButtonClass}
-                >
-                  {loginMutation.isPending ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Verifying Credentials...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Continue</span>
-                      <KeyRound className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* 4. STEP 2A: TOTP VERIFY (When 2FA is Enrolled) */}
-          {step === 'TOTP_VERIFY' && (
-            <form onSubmit={handleTotpVerifySubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="verifyTotp"
-                  className="block text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7]"
-                >
-                  6-Digit Authenticator Code
-                </label>
-                <input
-                  id="verifyTotp"
-                  type="text"
-                  maxLength={6}
-                  inputMode="numeric"
-                  value={totpCode}
-                  onChange={handleTotpChange}
-                  placeholder="000000"
-                  autoFocus
-                  className={`${authInputBaseClass} py-3 text-center font-mono text-2xl tracking-[0.4em] font-bold`}
-                  required
-                />
-              </div>
-
-              <div className="flex items-center gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStep('CREDENTIALS');
-                    setTotpCode('');
-                  }}
-                  className={`flex-1 ${authSecondaryButtonClass}`}
-                >
-                  Back
-                </button>
-                <button
-                  type="submit"
-                  disabled={loginMutation.isPending || totpCode.length !== 6}
-                  className={`flex-1 ${authPrimaryButtonClass}`}
-                >
-                  {loginMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>Verify & Sign In</span>
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* 5. STEP 2B: TOTP SETUP (First Login for Invited Admin) */}
-          {step === 'TOTP_SETUP' && setupData && (
-            <div className="space-y-5 text-center">
-              {setupData.otpauthUrl && (
-                <div className="flex justify-center py-1">
-                  <QRCodeDisplay value={setupData.otpauthUrl} size={180} />
-                </div>
-              )}
-
-              <div className="text-left bg-[#faf7f2] dark:bg-[#0d0f14] p-3 rounded-xl border border-[#16181d]/10 dark:border-white/10">
-                <span className="text-[11px] font-semibold text-[#4b5060] dark:text-[#a7acbb] block mb-1">
-                  Manual Key:
-                </span>
-                <div className="flex items-center gap-2">
-                  <code className="text-xs font-mono font-bold text-[#4f46e8] dark:text-[#8183ff] flex-1 break-all select-all">
-                    {setupData.secret}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyKey(setupData.secret || '')}
-                    className="px-2.5 py-1 bg-white dark:bg-[#14171f] rounded-lg text-[11px] font-semibold border border-[#16181d]/12 dark:border-white/12 flex items-center gap-1 shrink-0 cursor-pointer"
-                  >
-                    {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedKey ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-              </div>
-
-              <form onSubmit={handleTotpVerifySubmit} className="space-y-4">
-                <div className="space-y-1.5 text-left">
-                  <label
-                    htmlFor="setupTotpVerify"
-                    className="block text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7]"
-                  >
-                    Enter 6-digit Code from Authenticator
-                  </label>
-                  <input
-                    id="setupTotpVerify"
-                    type="text"
-                    maxLength={6}
-                    inputMode="numeric"
-                    value={totpCode}
-                    onChange={handleTotpChange}
-                    placeholder="000000"
-                    className={`${authInputBaseClass} py-2.5 text-center font-mono text-xl tracking-[0.4em] font-bold`}
-                    required
-                  />
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStep('CREDENTIALS');
-                      setTotpCode('');
-                    }}
-                    className={`flex-1 ${authSecondaryButtonClass}`}
-                  >
-                    Back
-                  </button>
                   <button
                     type="submit"
                     disabled={loginMutation.isPending || totpCode.length !== 6}
-                    className={`flex-1 ${authPrimaryButtonClass}`}
+                    className="w-full min-h-[46px] py-3 sm:py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
                   >
-                    {loginMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                    <span>Confirm & Sign In</span>
+                    {loginMutation.isPending ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Verifying Token...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>Authenticate Session</span>
+                      </>
+                    )}
                   </button>
+                </form>
+              )}
+
+              {/* 5. TOTP SETUP STEP (First-time 2FA registration) */}
+              {step === 'TOTP_SETUP' && setupData && (
+                <div className="space-y-5">
+                  <div className="space-y-1 text-center">
+                    <h2 className="text-sm font-extrabold uppercase text-[var(--text-primary)]">
+                      Scan Authenticator QR Code
+                    </h2>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Scan with Google Authenticator, 1Password, or Authy to configure 2FA.
+                    </p>
+                  </div>
+
+                  {setupData.otpauthUrl && (
+                    <div className="flex justify-center py-1">
+                      <QRCodeDisplay value={setupData.otpauthUrl} size={184} />
+                    </div>
+                  )}
+
+                  <div className="bg-[var(--surface-tile)] p-3.5 rounded-2xl border-2 border-[var(--border-strong)] shadow-brutal-xs">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] block mb-1">
+                      Manual Secret Key:
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <code className="text-xs font-mono font-bold text-[var(--accent-strong)] flex-1 break-all select-all">
+                        {setupData.secret}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyKey(setupData.secret || '')}
+                        className="px-2.5 py-1 bg-[var(--surface-card)] rounded-lg text-xs font-bold uppercase border-2 border-[var(--border-strong)] shadow-brutal-xs flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedKey ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleTotpVerifySubmit} className="space-y-4">
+                    <div className="space-y-1.5 text-center">
+                      <label
+                        htmlFor="setupTotpCode"
+                        className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                      >
+                        Enter 6-Digit Code Generated by App
+                      </label>
+                      <input
+                        id="setupTotpCode"
+                        type="text"
+                        maxLength={6}
+                        inputMode="numeric"
+                        value={totpCode}
+                        onChange={handleTotpChange}
+                        placeholder="123456"
+                        required
+                        className="w-full py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] font-mono text-center text-xl font-bold tracking-[0.3em] text-[var(--text-primary)] shadow-brutal-xs focus:outline-hidden focus:border-[var(--accent-strong)]"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={loginMutation.isPending || totpCode.length !== 6}
+                      className="w-full min-h-[46px] py-3 sm:py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      {loginMutation.isPending ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Verifying &amp; Enrolling...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Enroll 2FA &amp; Launch Admin</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+                  </form>
                 </div>
-              </form>
+              )}
             </div>
           )}
+
+          {/* High Security Indicators & Back to Directory */}
+          <div className="pt-4 border-t-2 border-[var(--border-soft)] space-y-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] text-center flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+              <span className="inline-flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-strong)]" />
+                <span>Host-Only Cookie</span>
+              </span>
+              <span>&bull;</span>
+              <span>Anti-Replay Cache</span>
+              <span>&bull;</span>
+              <span>IP Rate Throttled</span>
+            </div>
+
+            <div className="text-center pt-1">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-strong)] hover:underline"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Public Directory</span>
+              </Link>
+            </div>
+          </div>
         </div>
-      )}
-    </AuthShell>
+      </div>
+    </div>
   );
 }
 
