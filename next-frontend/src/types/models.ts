@@ -96,6 +96,9 @@ export interface User {
   memberships?: Membership[];
   department?: Department | null;
   college?: College | null;
+  isManager?: boolean;
+  isInvitedManager?: boolean;
+  managedClubs?: Array<{ id: string; name: string; slug?: string; logoUrl?: string | null }>;
 }
 
 export interface PlatformAdmin {

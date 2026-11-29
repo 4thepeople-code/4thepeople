@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { UserCheck, X, Search, Loader2 } from 'lucide-react';
 import { useAllUsersQuery, useAddExistingManagerToClubMutation } from '@/lib/api/admin';
 
@@ -28,17 +28,37 @@ export function AddExistingManagerModal({
   const { data: allUsers = [], isLoading: fetching } = useAllUsersQuery(slug, isOpen);
   const addManagerMutation = useAddExistingManagerToClubMutation(slug);
 
+  const availableUsers = useMemo(() => {
+    return allUsers
+      .filter((u) => !existingManagerIds.includes(u.id))
+      .sort((a, b) => {
+        // Prioritize existing club managers and invited managers at the top
+        const aIsManager =
+          a.isManager ||
+          a.isInvitedManager ||
+          (a.memberships && a.memberships.some((m) => m.role === 'MANAGER'));
+        const bIsManager =
+          b.isManager ||
+          b.isInvitedManager ||
+          (b.memberships && b.memberships.some((m) => m.role === 'MANAGER'));
+        if (aIsManager && !bIsManager) return -1;
+        if (!aIsManager && bIsManager) return 1;
+        return a.name.localeCompare(b.name);
+      });
+  }, [allUsers, existingManagerIds]);
+
   if (!isOpen) return null;
 
-  const availableUsers = allUsers.filter(
-    (u) => u.isActive && !existingManagerIds.includes(u.id)
-  );
-
-  const filteredUsers = availableUsers.filter(
-    (u) =>
-      u.name.toLowerCase().includes(search.toLowerCase()) ||
-      u.email.toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredUsers = availableUsers.filter((u) => {
+    const term = search.toLowerCase().trim();
+    if (!term) return true;
+    const clubNames = (u.managedClubs || []).map((c) => c.name.toLowerCase()).join(' ');
+    return (
+      u.name.toLowerCase().includes(term) ||
+      u.email.toLowerCase().includes(term) ||
+      clubNames.includes(term)
+    );
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,7 +94,7 @@ export function AddExistingManagerModal({
             </div>
             <div>
               <h3 className="text-base font-semibold text-[#1C1B1F] dark:text-[#F5F3EF] font-serif">Add Existing Manager</h3>
-              <p className="text-xs text-[#6B6966] dark:text-[#A8A5A0]">Assign an active registered user to manage this club</p>
+              <p className="text-xs text-[#6B6966] dark:text-[#A8A5A0]">Assign an invited manager or registered user to this club</p>
             </div>
           </div>
           <button
@@ -97,11 +117,11 @@ export function AddExistingManagerModal({
             {fetching ? (
               <div className="py-8 flex flex-col items-center justify-center space-y-2">
                 <Loader2 className="w-6 h-6 text-[#B08D57] animate-spin" />
-                <p className="text-xs text-[#6B6966] dark:text-[#A8A5A0]">Loading available users...</p>
+                <p className="text-xs text-[#6B6966] dark:text-[#A8A5A0]">Loading available users and managers...</p>
               </div>
             ) : availableUsers.length === 0 ? (
               <div className="p-6 text-center text-xs text-[#8E8B85]">
-                No available active users to assign as manager.
+                No available users or managers to assign to this club.
               </div>
             ) : (
               <div className="space-y-3">
@@ -109,14 +129,14 @@ export function AddExistingManagerModal({
                   <Search className="w-4 h-4 text-[#8E8B85] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    placeholder="Search active users by name or email..."
+                    placeholder="Search by name, email, or managed clubs..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="w-full pl-9 pr-4 py-2 bg-white dark:bg-[#1C1B1F] border border-[#D8D7DC] dark:border-[#4B4950] focus:border-[#B08D57] rounded text-[#1C1B1F] dark:text-[#F5F3EF] placeholder-[#A8A5A0] text-sm focus:outline-none transition-colors"
                   />
                 </div>
 
-                <div className="max-h-60 overflow-y-auto border border-[#E7E5E4] dark:border-[#2D2C30] rounded divide-y divide-[#F0EFEF] dark:divide-[#2D2C30]">
+                <div className="max-h-64 overflow-y-auto border border-[#E7E5E4] dark:border-[#2D2C30] rounded divide-y divide-[#F0EFEF] dark:divide-[#2D2C30]">
                   {filteredUsers.map((u) => {
                     const isSelected = selectedUserId === u.id;
                     return (
@@ -129,16 +149,36 @@ export function AddExistingManagerModal({
                             : 'hover:bg-[#FAF9F7]/70 dark:hover:bg-[#252429]/50'
                         }`}
                       >
-                        <div>
-                          <p className="text-xs font-semibold text-[#1C1B1F] dark:text-[#F5F3EF]">{u.name}</p>
-                          <p className="text-[11px] text-[#8E8B85]">{u.email}</p>
+                        <div className="space-y-1 min-w-0 pr-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-xs font-semibold text-[#1C1B1F] dark:text-[#F5F3EF]">{u.name}</p>
+
+                            {u.isInvitedManager && !u.isActive && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                                Pending Invite
+                              </span>
+                            )}
+
+                            {u.managedClubs && u.managedClubs.length > 0 && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                                Manages: {u.managedClubs.map((c) => c.name).join(', ')}
+                              </span>
+                            )}
+
+                            {u.isActive && (!u.managedClubs || u.managedClubs.length === 0) && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] text-[#6B6966] dark:text-[#A8A5A0] bg-[#F2F0EC] dark:bg-[#252429]">
+                                Active User
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-[#8E8B85] truncate">{u.email}</p>
                         </div>
                         <input
                           type="radio"
                           name="selectedManager"
                           checked={isSelected}
                           onChange={() => setSelectedUserId(u.id)}
-                          className="accent-[#B08D57]"
+                          className="accent-[#B08D57] shrink-0"
                         />
                       </div>
                     );

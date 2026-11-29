@@ -837,10 +837,22 @@ exports.addExistingManagerToClub = asyncHandler(async (req, res) => {
         throw new AppError('User not found', 404);
       }
 
-      if (!user.isActive) {
-        throw new AppError('User account is not active', 400);
+      // Check existing membership in this club
+      const existingMembership = await tx.membership.findFirst({
+        where: { clubId, userId, collegeId: req.collegeId },
+      });
+      if (existingMembership) {
+        if (existingMembership.role === 'MANAGER') {
+          throw new AppError('User is already a manager of this club', 409);
+        }
+        // Upgrade existing regular member to MANAGER
+        return await tx.membership.update({
+          where: { id: existingMembership.id },
+          data: { role: 'MANAGER' },
+        });
       }
 
+      // Assign as manager to this club (allows both active and invited users)
       return await tx.membership.create({
         data: {
           collegeId: req.collegeId,
@@ -1052,13 +1064,122 @@ exports.viewAllUsers = asyncHandler(async (req, res) => {
     throw new AppError('Tenant context required: request must be routed through a college subdomain', 400);
   }
 
+  const { all, role } = req.query;
+  const isAll = all === 'true' || !req.query.limit;
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
-  const skip = (page - 1) * limit;
+  const limit = isAll ? 5000 : Math.min(500, Math.max(1, parseInt(req.query.limit, 10) || 100));
+  const skip = isAll ? 0 : (page - 1) * limit;
 
   const users = await withTenant(req.collegeId, async (tx) => {
+    const where = { collegeId: req.collegeId };
+    if (role && role !== 'ALL') {
+      const upperRole = role.toUpperCase();
+      if (upperRole === 'COLLEGE_ADMIN' || upperRole === 'ADMIN') {
+        where.role = 'COLLEGE_ADMIN';
+      }
+    }
+
     return await tx.user.findMany({
-      where: { collegeId: req.collegeId },
+      where,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        rollNumber: true,
+        departmentId: true,
+        admissionYear: true,
+        section: true,
+        phone: true,
+        isActive: true,
+        avatarUrl: true,
+        avatarPublicId: true,
+        inviteTokenHash: true,
+        inviteExpiresAt: true,
+        createdAt: true,
+        updatedAt: true,
+        department: {
+          select: {
+            id: true,
+            name: true,
+            shortCode: true,
+          },
+        },
+        memberships: {
+          where: { collegeId: req.collegeId },
+          select: {
+            id: true,
+            role: true,
+            clubId: true,
+            club: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                logoUrl: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      skip,
+    });
+  });
+
+  const serializedUsers = users.map((u) => {
+    const managerMemberships = (u.memberships || []).filter((m) => m.role === 'MANAGER');
+    const isManager = managerMemberships.length > 0 || (Boolean(u.inviteTokenHash) && !u.rollNumber);
+    const managedClubs = managerMemberships.map((m) => m.club).filter(Boolean);
+
+    const { inviteTokenHash, ...safeUser } = u;
+    return {
+      ...safeUser,
+      isManager,
+      isInvitedManager: Boolean(inviteTokenHash) && !u.rollNumber,
+      managedClubs,
+    };
+  });
+
+  res.status(200).json({
+    success: true,
+    message: 'Fetched all users',
+    data: sanitizeUser(serializedUsers),
+  });
+});
+
+/**
+ * GET /admin/managers
+ * Admin-only route to list all club managers (active and invited) in this college
+ */
+exports.listManagers = asyncHandler(async (req, res) => {
+  if (!req.collegeId) {
+    throw new AppError('Tenant context required: request must be routed through a college subdomain', 400);
+  }
+
+  const managers = await withTenant(req.collegeId, async (tx) => {
+    // Find all users who have MANAGER memberships or were invited as managers
+    const users = await tx.user.findMany({
+      where: {
+        collegeId: req.collegeId,
+        OR: [
+          {
+            memberships: {
+              some: {
+                collegeId: req.collegeId,
+                role: 'MANAGER',
+              },
+            },
+          },
+          {
+            AND: [
+              { inviteTokenHash: { not: null } },
+              { rollNumber: null },
+            ],
+          },
+        ],
+      },
       select: {
         id: true,
         name: true,
@@ -1067,19 +1188,46 @@ exports.viewAllUsers = asyncHandler(async (req, res) => {
         isActive: true,
         avatarUrl: true,
         avatarPublicId: true,
+        inviteTokenHash: true,
+        inviteExpiresAt: true,
         createdAt: true,
         updatedAt: true,
+        memberships: {
+          where: { collegeId: req.collegeId, role: 'MANAGER' },
+          select: {
+            id: true,
+            role: true,
+            clubId: true,
+            club: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                logoUrl: true,
+              },
+            },
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
-      take: limit,
-      skip,
+    });
+
+    return users.map((u) => {
+      const managedClubs = (u.memberships || []).map((m) => m.club).filter(Boolean);
+      const { inviteTokenHash, ...safeUser } = u;
+      return {
+        ...safeUser,
+        isManager: true,
+        isInvitedManager: Boolean(inviteTokenHash) && !u.rollNumber,
+        managedClubs,
+      };
     });
   });
 
   res.status(200).json({
     success: true,
-    message: 'Fetched all users',
-    data: sanitizeUser(users),
+    message: 'Fetched all managers',
+    data: sanitizeUser(managers),
   });
 });
 

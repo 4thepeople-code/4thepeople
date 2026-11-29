@@ -120,12 +120,14 @@ export function AdminLayout({ slug, children }: AdminLayoutProps) {
       }`}
     >
       {/* Sidebar */}
-      <AdminSidebar
-        slug={slug}
-        mobileOpen={mobileOpen}
-        setMobileOpen={setMobileOpen}
-        onOpenInviteManager={() => setInviteModalOpen(true)}
-      />
+      <React.Suspense fallback={<aside className="w-64 border-r hidden lg:block" />}>
+        <AdminSidebar
+          slug={slug}
+          mobileOpen={mobileOpen}
+          setMobileOpen={setMobileOpen}
+          onOpenInviteManager={() => setInviteModalOpen(true)}
+        />
+      </React.Suspense>
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">

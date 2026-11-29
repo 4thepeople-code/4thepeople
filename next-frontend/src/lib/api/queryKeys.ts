@@ -78,6 +78,7 @@ export const queryKeys = {
       all: ['tenant', slug, 'admin'] as const,
       profile: () => ['tenant', slug, 'admin', 'profile'] as const,
       users: () => ['tenant', slug, 'admin', 'users'] as const,
+      managers: () => ['tenant', slug, 'admin', 'managers'] as const,
       userDetail: (id: string) => ['tenant', slug, 'admin', 'users', id] as const,
       clubs: () => ['tenant', slug, 'admin', 'clubs'] as const,
       clubDetail: (id: string) => ['tenant', slug, 'admin', 'clubs', id] as const,

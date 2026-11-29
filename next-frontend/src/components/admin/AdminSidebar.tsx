@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import {
@@ -16,6 +16,7 @@ import {
   LogOut,
   X,
   PlusCircle,
+  Shield,
 } from 'lucide-react';
 
 export interface AdminSidebarProps {
@@ -34,6 +35,7 @@ export function AdminSidebar({
   const { user, logout } = useAuth();
   const { isDark } = useTheme();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const getCanonicalPath = (subPath: string) => {
     if (pathname.startsWith(`/college/${slug}`)) {
@@ -54,6 +56,7 @@ export function AdminSidebar({
       title: 'Users & Students',
       items: [
         { label: 'All Users', path: getCanonicalPath('/admin/users'), icon: Users },
+        { label: 'Club Managers', path: getCanonicalPath('/admin/users?tab=managers'), icon: Shield },
         { label: 'Student Roster', path: getCanonicalPath('/admin/roster'), icon: FileSpreadsheet },
       ],
     },
@@ -73,6 +76,16 @@ export function AdminSidebar({
   ];
 
   const isItemActive = (itemPath: string, end?: boolean) => {
+    const [itemBase, itemQuery] = itemPath.split('?');
+    if (itemQuery) {
+      const qParams = new URLSearchParams(itemQuery);
+      const tab = qParams.get('tab');
+      return pathname === itemBase && searchParams?.get('tab') === tab;
+    }
+    if (itemBase.endsWith('/admin/users')) {
+      const currentTab = searchParams?.get('tab');
+      return pathname === itemBase && (!currentTab || currentTab === 'all');
+    }
     if (end) {
       return pathname === itemPath;
     }

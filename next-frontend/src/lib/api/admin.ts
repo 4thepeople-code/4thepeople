@@ -117,7 +117,26 @@ export function useAllUsersQuery(slug: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.tenant(slug).admin.users(),
     queryFn: async (): Promise<User[]> => {
-      const response = await apiClient.get<ApiResponse<User[]>>('/admin/viewAllUsers');
+      const response = await apiClient.get<ApiResponse<User[]>>('/admin/viewAllUsers?all=true');
+      const res = response.data;
+      if (Array.isArray(res)) return res;
+      if (res && typeof res === 'object') {
+        const obj = res as unknown as Record<string, unknown>;
+        if (Array.isArray(obj.data)) return obj.data as User[];
+        if (Array.isArray(obj.users)) return obj.users as User[];
+      }
+      return [];
+    },
+    enabled: !!slug && enabled,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useManagersQuery(slug: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.tenant(slug).admin.managers(),
+    queryFn: async (): Promise<User[]> => {
+      const response = await apiClient.get<ApiResponse<User[]>>('/admin/managers');
       const res = response.data;
       if (Array.isArray(res)) return res;
       if (res && typeof res === 'object') {
@@ -326,6 +345,7 @@ export function useCreateManagerMutation(slug: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tenant(slug).admin.users() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tenant(slug).admin.managers() });
     },
   });
 }
@@ -340,6 +360,7 @@ export function useInviteManagerToClubMutation(slug: string) {
     onSuccess: (_, { clubId }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tenant(slug).admin.clubManagers(clubId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.tenant(slug).admin.users() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tenant(slug).admin.managers() });
     },
   });
 }
@@ -357,6 +378,7 @@ export function useAddExistingManagerToClubMutation(slug: string) {
     onSuccess: (_, { clubId }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tenant(slug).admin.clubManagers(clubId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.tenant(slug).admin.users() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tenant(slug).admin.managers() });
     },
   });
 }
