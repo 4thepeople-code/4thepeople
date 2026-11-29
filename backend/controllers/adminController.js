@@ -1115,7 +1115,6 @@ exports.viewAllUsers = asyncHandler(async (req, res) => {
               select: {
                 id: true,
                 name: true,
-                slug: true,
                 logoUrl: true,
               },
             },
@@ -1202,7 +1201,6 @@ exports.listManagers = asyncHandler(async (req, res) => {
               select: {
                 id: true,
                 name: true,
-                slug: true,
                 logoUrl: true,
               },
             },
