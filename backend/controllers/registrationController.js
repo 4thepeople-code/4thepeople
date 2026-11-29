@@ -542,8 +542,9 @@ exports.getEventAttendees = asyncHandler(async (req, res) => {
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
   const skip = (page - 1) * limit;
 
-  // Optional participant type filter
+  // Optional participant type & search filters
   const participantTypeFilter = req.query.participantType;
+  const searchFilter = typeof req.query.search === 'string' ? req.query.search.trim() : '';
   const validParticipantTypes = ['STUDENT', 'EXTERNAL'];
   if (participantTypeFilter && !validParticipantTypes.includes(participantTypeFilter)) {
     throw new AppError('participantType must be STUDENT or EXTERNAL', 400);
@@ -570,6 +571,18 @@ exports.getEventAttendees = asyncHandler(async (req, res) => {
       eventId,
       collegeId: req.collegeId,
       ...(participantTypeFilter ? { participantType: participantTypeFilter } : {}),
+      ...(searchFilter
+        ? {
+            OR: [
+              { participantName: { contains: searchFilter, mode: 'insensitive' } },
+              { participantEmail: { contains: searchFilter, mode: 'insensitive' } },
+              { participantRollNumber: { contains: searchFilter, mode: 'insensitive' } },
+              { participantCollegeName: { contains: searchFilter, mode: 'insensitive' } },
+              { user: { name: { contains: searchFilter, mode: 'insensitive' } } },
+              { user: { email: { contains: searchFilter, mode: 'insensitive' } } },
+            ],
+          }
+        : {}),
     };
 
     const [total, registrations] = await Promise.all([

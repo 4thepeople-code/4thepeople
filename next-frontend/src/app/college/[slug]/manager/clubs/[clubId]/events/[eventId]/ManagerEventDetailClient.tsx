@@ -11,12 +11,11 @@ import {
   useUpdateClubEventMutation,
   useCancelClubEventMutation,
   useDeleteClubEventMutation,
-  useEventAttendeesQuery,
+  useAllEventAttendeesQuery,
   uploadEventCover,
   deleteEventCover,
   uploadEventGallery,
   deleteEventGalleryImage,
-  type EventAttendeeItem,
 } from '@/lib/api/manager';
 import { apiClient } from '@/lib/api/axios';
 import ManagerLayout from '@/components/manager/ManagerLayout';
@@ -37,7 +36,6 @@ import {
   Loader2,
   Save,
   Image as ImageIcon,
-  Sparkles,
   Plus,
   ExternalLink,
   Users,
@@ -47,6 +45,10 @@ import {
   Filter,
   Globe,
   Building2,
+  Search,
+  X,
+  ChevronDown,
+  RefreshCw,
 } from 'lucide-react';
 
 export interface ManagerEventDetailClientProps {
@@ -74,10 +76,26 @@ export function ManagerEventDetailClient({
 
   const getPath = (subPath: string) => `/college/${slug}${subPath}`;
 
-  // State: Pagination & Filter for Attendees
+  // State: Pagination, Search & Filter for Attendees
+  const ATTENDEES_PAGE_SIZE = 10;
   const [attendeePage, setAttendeePage] = useState(1);
   const [participantTypeFilter, setParticipantTypeFilter] = useState<'ALL' | 'STUDENT' | 'EXTERNAL'>('ALL');
+  const [attendeeSearch, setAttendeeSearch] = useState('');
+  const [expandedAttendeeId, setExpandedAttendeeId] = useState<string | null>(null);
+  const [expandedDesktopTeamIds, setExpandedDesktopTeamIds] = useState<Record<string, boolean>>({});
   const [isExporting, setIsExporting] = useState(false);
+  const attendeesTopRef = React.useRef<HTMLDivElement | null>(null);
+  const shouldScrollAttendeesOnPageChange = React.useRef(false);
+
+  const toggleDesktopTeamRow = (id: string) => {
+    setExpandedDesktopTeamIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  React.useEffect(() => {
+    if (!shouldScrollAttendeesOnPageChange.current) return;
+    shouldScrollAttendeesOnPageChange.current = false;
+    attendeesTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [attendeePage]);
 
   // Queries
   const {
@@ -90,9 +108,90 @@ export function ManagerEventDetailClient({
   const {
     data: attendeesData,
     isLoading: attendeesLoading,
+    isFetching: attendeesFetching,
     isError: attendeesError,
     refetch: refetchAttendees,
-  } = useEventAttendeesQuery(slug, clubId, eventId, attendeePage, 10, participantTypeFilter);
+  } = useAllEventAttendeesQuery(
+    slug,
+    clubId,
+    eventId,
+    participantTypeFilter
+  );
+
+  // Filter full dataset first, then paginate
+  const filteredRegistrations = React.useMemo(() => {
+    const all = attendeesData?.registrations ?? [];
+    const needle = attendeeSearch.trim().toLowerCase();
+    if (!needle) return all;
+
+    return all.filter((reg) => {
+      const ext = reg as unknown as {
+        participantPhone?: string | null;
+        teamName?: string | null;
+        team?: { name?: string | null } | null;
+        externalParticipant?: { phone?: string | null } | null;
+        user?: { phone?: string | null; rollNumber?: string | null } | null;
+      };
+      const answers = (reg.formAnswers || {}) as Record<string, unknown>;
+      const teamLeader = (
+        answers.teamLeader && typeof answers.teamLeader === 'object' ? answers.teamLeader : {}
+      ) as Record<string, unknown>;
+      const teamMembers = Array.isArray(answers.teamMembers)
+        ? (answers.teamMembers as Array<Record<string, unknown>>)
+        : [];
+      const memberValues = teamMembers.flatMap((m) => [
+        m?.name,
+        m?.email,
+        m?.rollNumber,
+        m?.phone,
+        m?.collegeName,
+        m?.institutionName,
+      ]);
+
+      const candidates = [
+        reg.participantName,
+        reg.user?.name,
+        reg.participantEmail,
+        reg.user?.email,
+        reg.participantRollNumber,
+        ext.user?.rollNumber,
+        reg.participantCollegeName,
+        ext.participantPhone,
+        ext.user?.phone,
+        ext.externalParticipant?.phone,
+        ext.teamName,
+        ext.team?.name,
+        answers.teamName,
+        teamLeader.name,
+        teamLeader.email,
+        teamLeader.rollNumber,
+        teamLeader.phone,
+        teamLeader.collegeName,
+        teamLeader.institutionName,
+        ...memberValues,
+      ];
+
+      return candidates.some((val) =>
+        (typeof val === 'string' ? val : '').toLowerCase().includes(needle)
+      );
+    });
+  }, [attendeesData?.registrations, attendeeSearch]);
+
+  const totalFilteredPages = Math.max(
+    1,
+    Math.ceil(filteredRegistrations.length / ATTENDEES_PAGE_SIZE)
+  );
+
+  const paginatedRegistrations = React.useMemo(() => {
+    const startIdx = (attendeePage - 1) * ATTENDEES_PAGE_SIZE;
+    return filteredRegistrations.slice(startIdx, startIdx + ATTENDEES_PAGE_SIZE);
+  }, [filteredRegistrations, attendeePage]);
+
+  React.useEffect(() => {
+    if (attendeePage > totalFilteredPages) {
+      setAttendeePage(totalFilteredPages);
+    }
+  }, [attendeePage, totalFilteredPages]);
 
   const handleExportCsv = async () => {
     try {
@@ -129,12 +228,10 @@ export function ManagerEventDetailClient({
   const [customRegistrationDeadline, setCustomRegistrationDeadline] = useState<string | null>(null);
   const [customRegistrationUrl, setCustomRegistrationUrl] = useState<string | null>(null);
   const [customVisibility, setCustomVisibility] = useState<EventVisibility | null>(null);
-  const [customIsTeamEvent, setCustomIsTeamEvent] = useState<boolean | null>(null);
-  const [customMinTeamSize, setCustomMinTeamSize] = useState<string | null>(null);
-  const [customMaxTeamSize, setCustomMaxTeamSize] = useState<string | null>(null);
-  const [customFeeModel, setCustomFeeModel] = useState<'PER_TEAM' | 'PER_MEMBER' | null>(null);
-  const [customAllowIndividual, setCustomAllowIndividual] = useState<boolean | null>(null);
-  const [viewingRosterAttendee, setViewingRosterAttendee] = useState<EventAttendeeItem | null>(null);
+  const [customTeamEnabled, setCustomTeamEnabled] = useState<boolean | null>(null);
+  const [customMinTeamSize, setCustomMinTeamSize] = useState<number | null>(null);
+  const [customMaxTeamSize, setCustomMaxTeamSize] = useState<number | null>(null);
+  const [customAllowSolo, setCustomAllowSolo] = useState<boolean | null>(null);
   const [isVisibilityConfirmOpen, setIsVisibilityConfirmOpen] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -144,7 +241,10 @@ export function ManagerEventDetailClient({
   const startAt = customStartAt ?? formatDateForInput(event?.startAt);
   const endAt = customEndAt ?? formatDateForInput(event?.endAt);
   const registrationDeadline =
-    customRegistrationDeadline ?? formatDateForInput(event?.registrationDeadline);
+    customRegistrationDeadline ??
+    formatDateForInput(
+      (event as unknown as { registrationDeadline?: string | null })?.registrationDeadline
+    );
   const registrationUrl =
     customRegistrationUrl ??
     (event?.registrationUrl ||
@@ -154,12 +254,21 @@ export function ManagerEventDetailClient({
   const currentVisibility: EventVisibility = event?.visibility || 'COLLEGE';
   const visibility: EventVisibility = customVisibility ?? currentVisibility;
 
-  const existingTeamSettings = event?.customFormDefinition?.teamSettings;
-  const isTeamEvent = customIsTeamEvent ?? (existingTeamSettings?.enabled ?? false);
-  const minTeamSize = customMinTeamSize ?? (existingTeamSettings?.minTeamSize?.toString() || '2');
-  const maxTeamSize = customMaxTeamSize ?? (existingTeamSettings?.maxTeamSize?.toString() || '4');
-  const feeModel = customFeeModel ?? (existingTeamSettings?.feeModel || 'PER_TEAM');
-  const allowIndividual = customAllowIndividual ?? (existingTeamSettings?.allowIndividual ?? true);
+  const existingTeamSettings = (
+    (event?.customFormDefinition as Record<string, unknown> | null | undefined)?.teamSettings as
+      | {
+          enabled?: boolean;
+          minTeamSize?: number;
+          maxTeamSize?: number;
+          allowIndividual?: boolean;
+        }
+      | undefined
+  ) || {};
+  const enableTeamRegistration = customTeamEnabled ?? Boolean(existingTeamSettings.enabled);
+  const minTeamSize = customMinTeamSize ?? (existingTeamSettings.minTeamSize || 2);
+  const maxTeamSize = customMaxTeamSize ?? (existingTeamSettings.maxTeamSize || 4);
+  const allowIndividualRegistration =
+    customAllowSolo ?? (existingTeamSettings.allowIndividual !== false);
 
   // Cover Image State
   const [coverUploading, setCoverUploading] = useState(false);
@@ -218,30 +327,18 @@ export function ManagerEventDetailClient({
     if (registrationDeadline) {
       const deadline = new Date(registrationDeadline);
       if (isNaN(deadline.getTime())) {
-        setFormError('Registration deadline date/time is invalid.');
+        setFormError('Registration deadline is invalid.');
         return;
       }
       if (deadline > start) {
-        setFormError('Registration deadline cannot be after the event start date/time.');
+        setFormError('Registration deadline cannot be after event start date/time.');
         return;
       }
     }
 
-    if (isTeamEvent) {
-      const min = parseInt(minTeamSize, 10);
-      const max = parseInt(maxTeamSize, 10);
-      if (isNaN(min) || min < 1) {
-        setFormError('Minimum team size must be at least 1.');
-        return;
-      }
-      if (isNaN(max) || max < min) {
-        setFormError('Maximum team size must be greater than or equal to minimum team size.');
-        return;
-      }
-      if (max > 20) {
-        setFormError('Maximum team size cannot exceed 20 members.');
-        return;
-      }
+    if (enableTeamRegistration && maxTeamSize < minTeamSize) {
+      setFormError('Max team size must be greater than or equal to min team size.');
+      return;
     }
 
     // Check if visibility changed relative to the loaded event
@@ -255,6 +352,21 @@ export function ManagerEventDetailClient({
 
   const doSaveEvent = async () => {
     try {
+      const existingCustomForm =
+        event?.customFormDefinition && typeof event.customFormDefinition === 'object'
+          ? (event.customFormDefinition as Record<string, unknown>)
+          : {};
+
+      const nextCustomFormDefinition = {
+        ...existingCustomForm,
+        teamSettings: {
+          enabled: enableTeamRegistration,
+          minTeamSize: Number(minTeamSize) || 2,
+          maxTeamSize: Math.max(Number(minTeamSize) || 2, Number(maxTeamSize) || 2),
+          allowIndividual: allowIndividualRegistration,
+        },
+      };
+
       await updateEventMutation.mutateAsync({
         clubId,
         eventId,
@@ -265,25 +377,12 @@ export function ManagerEventDetailClient({
           registrationUrl: registrationUrl.trim() || undefined,
           startAt: new Date(startAt).toISOString(),
           endAt: endAt ? new Date(endAt).toISOString() : null,
-          registrationDeadline: registrationDeadline ? new Date(registrationDeadline).toISOString() : null,
+          registrationDeadline: registrationDeadline
+            ? new Date(registrationDeadline).toISOString()
+            : null,
           visibility,
-          customFormDefinition: isTeamEvent
-            ? {
-                ...(event?.customFormDefinition || {}),
-                teamSettings: {
-                  enabled: true,
-                  minTeamSize: parseInt(minTeamSize, 10),
-                  maxTeamSize: parseInt(maxTeamSize, 10),
-                  feeModel: event?.isPaid ? feeModel : 'PER_TEAM',
-                  allowIndividual,
-                },
-                fields: event?.customFormDefinition?.fields || [],
-              }
-            : (event?.customFormDefinition?.fields?.length ? {
-                ...event.customFormDefinition,
-                teamSettings: null,
-              } : null),
-        },
+          customFormDefinition: nextCustomFormDefinition as unknown as Record<string, unknown>,
+        } as Parameters<typeof updateEventMutation.mutateAsync>[0]['data'],
       });
 
       showToast('Event updated successfully!');
@@ -295,11 +394,10 @@ export function ManagerEventDetailClient({
       setCustomRegistrationDeadline(null);
       setCustomRegistrationUrl(null);
       setCustomVisibility(null);
-      setCustomIsTeamEvent(null);
+      setCustomTeamEnabled(null);
       setCustomMinTeamSize(null);
       setCustomMaxTeamSize(null);
-      setCustomFeeModel(null);
-      setCustomAllowIndividual(null);
+      setCustomAllowSolo(null);
       setIsVisibilityConfirmOpen(false);
       queryClient.invalidateQueries({
         queryKey: queryKeys.tenant(slug).events.detail(clubId, eventId),
@@ -469,40 +567,28 @@ export function ManagerEventDetailClient({
         <div>
           <Link
             href={getPath(`/manager/clubs/${clubId}`)}
-            className={`inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider px-4 py-2 rounded-full border transition-all shadow-xs ${
-              isDark
-                ? 'bg-[#12141C] border-white/10 text-white hover:border-[#FF5733] hover:text-[#FF5733]'
-                : 'bg-white border-[#E2E0D5] text-[#0F172A] hover:border-[#FF5733] hover:text-[#FF5733]'
-            }`}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] transition-colors hover:bg-[var(--primary-soft)]/60 cursor-pointer shadow-xs"
           >
-            <ArrowLeft className="w-4 h-4 text-[#FF5733]" />
+            <ArrowLeft className="h-4 w-4 text-[var(--primary)]" />
             <span>Back to Club Management</span>
           </Link>
         </div>
 
         {/* Loading Skeleton */}
         {loading ? (
-          <div
-            className={`rounded-3xl p-8 animate-pulse space-y-4 border ${
-              isDark ? 'bg-[#12141C] border-white/10' : 'bg-white border-[#E2E0D5]'
-            }`}
-          >
-            <div className="h-8 bg-slate-500/20 rounded w-1/3" />
-            <div className="h-4 bg-slate-500/20 rounded w-2/3" />
+          <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-8 animate-dashboard-skeleton space-y-4">
+            <div className="h-8 bg-[var(--line)]/50 rounded-xl w-1/3" />
+            <div className="h-4 bg-[var(--line)]/30 rounded-xl w-2/3" />
           </div>
         ) : isError || !event ? (
-          <div
-            className={`p-6 rounded-2xl flex items-center justify-between text-rose-300 text-sm border ${
-              isDark ? 'bg-rose-500/10 border-rose-500/30' : 'bg-rose-50 border-rose-200'
-            }`}
-          >
+          <div className="rounded-3xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 p-6 flex items-center justify-between text-rose-700 dark:text-rose-300 text-sm shadow-xs">
             <div className="flex items-center gap-3">
-              <AlertCircle className="w-5 h-5 shrink-0 text-rose-400" />
-              <span>Failed to load event details.</span>
+              <AlertCircle className="w-5 h-5 shrink-0 text-rose-500" />
+              <span className="font-medium">Failed to load event details.</span>
             </div>
             <button
               onClick={() => refetchEvent()}
-              className="underline text-xs font-bold hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-200/60 dark:bg-rose-900/50 px-3 py-1 text-xs font-bold uppercase transition hover:bg-rose-200 dark:hover:bg-rose-900 cursor-pointer"
             >
               Retry
             </button>
@@ -511,45 +597,46 @@ export function ManagerEventDetailClient({
           <div className="space-y-8">
             {/* Magazine Hero Banner for Event */}
             <EventHero event={event}>
-              <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-2.5 flex-wrap">
                 {!isCancelledOrCompleted && (
                   <button
                     onClick={() => setIsCancelModalOpen(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-bold uppercase tracking-wider rounded-xl backdrop-blur-md transition cursor-pointer"
+                    className="inline-flex min-h-9 items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-300/80 text-xs font-bold rounded-xl transition-all cursor-pointer shadow-md"
                   >
-                    <Ban className="w-4 h-4" />
+                    <Ban className="w-3.5 h-3.5" />
                     <span>Cancel Event</span>
                   </button>
                 )}
 
                 <button
                   onClick={() => setIsDeleteModalOpen(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-xs font-bold uppercase tracking-wider rounded-xl backdrop-blur-md transition cursor-pointer"
+                  className="inline-flex min-h-9 items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white border border-rose-400/80 text-xs font-bold rounded-xl transition-all cursor-pointer shadow-md"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete Event</span>
                 </button>
               </div>
             </EventHero>
 
             {/* Section 1: Edit Event Details Form */}
-            <div
-              className={`rounded-3xl p-6 lg:p-8 shadow-sm space-y-6 border ${
-                isDark ? 'bg-[#12141C] border-white/10' : 'bg-white border-[#E2E0D5]'
-              }`}
-            >
-              <h2
-                className={`font-['Syne',sans-serif] text-xl font-black uppercase tracking-tight flex items-center gap-2 ${
-                  isDark ? 'text-white' : 'text-[#0F172A]'
-                }`}
-              >
-                <Calendar className="w-5 h-5 text-[#FF5733]" />
-                <span>Edit Event Details</span>
-              </h2>
+            <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 lg:p-8 space-y-6 shadow-xs">
+              <div className="flex items-center gap-3 border-b border-[var(--line)] pb-4">
+                <div className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
+                  <Calendar className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink)]">
+                    Edit Event Details
+                  </h2>
+                  <p className="text-xs text-[var(--ink-soft)]">
+                    Update schedule, venue, registration URL, and visibility settings
+                  </p>
+                </div>
+              </div>
 
               {formError && (
-                <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 text-xs font-bold flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+                <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-xl text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
                   <span>{formError}</span>
                 </div>
               )}
@@ -558,56 +645,36 @@ export function ManagerEventDetailClient({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Event Title */}
                   <div className="md:col-span-2">
-                    <label
-                      className={`block text-xs font-extrabold uppercase tracking-wider mb-1 ${
-                        isDark ? 'text-slate-300' : 'text-[#0F172A]'
-                      }`}
-                    >
+                    <label className="block text-xs font-bold uppercase tracking-wider text-[var(--ink-soft)] mb-1.5">
                       Event Title *
                     </label>
                     <input
                       type="text"
                       value={title}
                       onChange={(e) => setCustomTitle(e.target.value)}
-                      className={`w-full px-4 py-2.5 rounded-2xl text-xs font-medium focus:outline-none focus:border-[#FF5733] border ${
-                        isDark
-                          ? 'bg-slate-900 border-slate-700 text-white'
-                          : 'bg-[#FAF9F5] border-[#E2E0D5] text-[#0F172A]'
-                      }`}
+                      className="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] placeholder-[var(--ink-soft)]/60 focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-all"
                       required
                     />
                   </div>
 
                   {/* Location */}
                   <div>
-                    <label
-                      className={`block text-xs font-extrabold uppercase tracking-wider mb-1 ${
-                        isDark ? 'text-slate-300' : 'text-[#0F172A]'
-                      }`}
-                    >
+                    <label className="block text-xs font-bold uppercase tracking-wider text-[var(--ink-soft)] mb-1.5">
                       Location *
                     </label>
                     <input
                       type="text"
                       value={location}
                       onChange={(e) => setCustomLocation(e.target.value)}
-                      className={`w-full px-4 py-2.5 rounded-2xl text-xs font-medium focus:outline-none focus:border-[#FF5733] border ${
-                        isDark
-                          ? 'bg-slate-900 border-slate-700 text-white'
-                          : 'bg-[#FAF9F5] border-[#E2E0D5] text-[#0F172A]'
-                      }`}
+                      className="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] placeholder-[var(--ink-soft)]/60 focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-all"
                       required
                     />
                   </div>
 
                   {/* Registration URL */}
                   <div>
-                    <label
-                      className={`block text-xs font-extrabold uppercase tracking-wider mb-1 flex items-center gap-1.5 ${
-                        isDark ? 'text-slate-300' : 'text-[#0F172A]'
-                      }`}
-                    >
-                      <ExternalLink className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <label className="block text-xs font-bold uppercase tracking-wider text-[var(--ink-soft)] mb-1.5 flex items-center gap-1.5">
+                      <ExternalLink className="w-3.5 h-3.5 text-[var(--primary)]" />
                       <span>Registration / Redirect URL</span>
                     </label>
                     <input
@@ -615,56 +682,36 @@ export function ManagerEventDetailClient({
                       value={registrationUrl}
                       onChange={(e) => setCustomRegistrationUrl(e.target.value)}
                       placeholder="e.g. https://forms.google.com/your-form"
-                      className={`w-full px-4 py-2.5 rounded-2xl text-xs font-medium focus:outline-none focus:border-[#FF5733] border ${
-                        isDark
-                          ? 'bg-slate-900 border-slate-700 text-white'
-                          : 'bg-[#FAF9F5] border-[#E2E0D5] text-[#0F172A]'
-                      }`}
+                      className="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] placeholder-[var(--ink-soft)]/60 focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-all"
                     />
                   </div>
 
                   {/* Description */}
                   <div className="md:col-span-2">
-                    <label
-                      className={`block text-xs font-extrabold uppercase tracking-wider mb-1 ${
-                        isDark ? 'text-slate-300' : 'text-[#0F172A]'
-                      }`}
-                    >
+                    <label className="block text-xs font-bold uppercase tracking-wider text-[var(--ink-soft)] mb-1.5">
                       Description *
                     </label>
                     <textarea
                       rows={3}
                       value={description}
                       onChange={(e) => setCustomDescription(e.target.value)}
-                      className={`w-full px-4 py-2.5 rounded-2xl text-xs font-medium focus:outline-none focus:border-[#FF5733] resize-none border ${
-                        isDark
-                          ? 'bg-slate-900 border-slate-700 text-white'
-                          : 'bg-[#FAF9F5] border-[#E2E0D5] text-[#0F172A]'
-                      }`}
+                      className="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] placeholder-[var(--ink-soft)]/60 focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] resize-none transition-all"
                       required
                     />
                   </div>
 
                   {/* Event Visibility Selector */}
-                  <div
-                    className={`md:col-span-2 pt-2 border-t ${
-                      isDark ? 'border-white/10' : 'border-[#E8E6DF]'
-                    }`}
-                  >
+                  <div className="md:col-span-2 pt-2 border-t border-[var(--line)]">
                     <div className="flex items-center justify-between mb-2">
-                      <label
-                        className={`block text-xs font-extrabold uppercase tracking-wider ${
-                          isDark ? 'text-slate-300' : 'text-[#0F172A]'
-                        }`}
-                      >
+                      <label className="block text-xs font-bold uppercase tracking-wider text-[var(--ink-soft)]">
                         Event Visibility *
                       </label>
                       <div className="flex items-center gap-1.5 text-[11px] font-bold">
-                        <span className="text-slate-400">Current Setting:</span>
+                        <span className="text-[var(--ink-soft)]">Current Setting:</span>
                         {currentVisibility === 'PUBLIC' ? (
-                          <span className="text-emerald-400 uppercase">Public Event</span>
+                          <span className="text-emerald-500 uppercase">Public Event</span>
                         ) : (
-                          <span className="text-slate-300 uppercase">College Only</span>
+                          <span className="text-[var(--primary)] uppercase">College Only</span>
                         )}
                       </div>
                     </div>
@@ -675,24 +722,20 @@ export function ManagerEventDetailClient({
                         onClick={() => setCustomVisibility('COLLEGE')}
                         className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
                           visibility === 'COLLEGE'
-                            ? 'border-[#FF5733] bg-[#FF5733]/5 dark:bg-[#FF5733]/10'
-                            : isDark
-                            ? 'border-slate-800 bg-slate-900/60 hover:border-slate-700'
-                            : 'border-[#E2E0D5] bg-[#FAF9F5] hover:border-[#E8E6DF]'
+                            ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
+                            : 'border-[var(--line)] bg-[var(--bg)]/50 hover:border-[var(--primary)]/40'
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1.5">
                           <div className="flex items-center gap-2">
                             <Building2
                               className={`w-4 h-4 ${
-                                visibility === 'COLLEGE' ? 'text-[#FF5733]' : 'text-slate-400'
+                                visibility === 'COLLEGE' ? 'text-[var(--primary)]' : 'text-[var(--ink-soft)]'
                               }`}
                             />
                             <span
                               className={`text-xs font-bold ${
-                                visibility === 'COLLEGE'
-                                  ? isDark ? 'text-white' : 'text-[#0F172A]'
-                                  : isDark ? 'text-slate-300' : 'text-slate-700'
+                                visibility === 'COLLEGE' ? 'text-[var(--ink)]' : 'text-[var(--ink-soft)]'
                               }`}
                             >
                               College Only
@@ -700,15 +743,15 @@ export function ManagerEventDetailClient({
                           </div>
                           <span
                             className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                              visibility === 'COLLEGE' ? 'border-[#FF5733]' : 'border-slate-500'
+                              visibility === 'COLLEGE' ? 'border-[var(--primary)]' : 'border-[var(--line)]'
                             }`}
                           >
                             {visibility === 'COLLEGE' && (
-                              <span className="w-2 h-2 rounded-full bg-[#FF5733]" />
+                              <span className="w-2 h-2 rounded-full bg-[var(--primary)]" />
                             )}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-400 leading-relaxed">
+                        <p className="text-[11px] text-[var(--ink-soft)] leading-relaxed">
                           Only students belonging to this college can register. External guest and cross-college registrations are unavailable.
                         </p>
                       </div>
@@ -718,24 +761,20 @@ export function ManagerEventDetailClient({
                         onClick={() => setCustomVisibility('PUBLIC')}
                         className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
                           visibility === 'PUBLIC'
-                            ? 'border-emerald-500 bg-emerald-500/5 dark:bg-emerald-500/10'
-                            : isDark
-                            ? 'border-slate-800 bg-slate-900/60 hover:border-slate-700'
-                            : 'border-[#E2E0D5] bg-[#FAF9F5] hover:border-[#E8E6DF]'
+                            ? 'border-emerald-500 bg-emerald-500/10'
+                            : 'border-[var(--line)] bg-[var(--bg)]/50 hover:border-emerald-500/40'
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1.5">
                           <div className="flex items-center gap-2">
                             <Globe
                               className={`w-4 h-4 ${
-                                visibility === 'PUBLIC' ? 'text-emerald-500' : 'text-slate-400'
+                                visibility === 'PUBLIC' ? 'text-emerald-500' : 'text-[var(--ink-soft)]'
                               }`}
                             />
                             <span
                               className={`text-xs font-bold ${
-                                visibility === 'PUBLIC'
-                                  ? isDark ? 'text-white' : 'text-[#0F172A]'
-                                  : isDark ? 'text-slate-300' : 'text-slate-700'
+                                visibility === 'PUBLIC' ? 'text-[var(--ink)]' : 'text-[var(--ink-soft)]'
                               }`}
                             >
                               Public Event
@@ -743,7 +782,7 @@ export function ManagerEventDetailClient({
                           </div>
                           <span
                             className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                              visibility === 'PUBLIC' ? 'border-emerald-500' : 'border-slate-500'
+                              visibility === 'PUBLIC' ? 'border-emerald-500' : 'border-[var(--line)]'
                             }`}
                           >
                             {visibility === 'PUBLIC' && (
@@ -751,7 +790,7 @@ export function ManagerEventDetailClient({
                             )}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-400 leading-relaxed">
+                        <p className="text-[11px] text-[var(--ink-soft)] leading-relaxed">
                           Platform-wide discovery. Students from other colleges and external guests (via email OTP) can discover and register.
                         </p>
                       </div>
@@ -759,11 +798,7 @@ export function ManagerEventDetailClient({
                   </div>
 
                   {/* Date Pickers */}
-                  <div
-                    className={`md:col-span-2 pt-2 border-t grid grid-cols-1 md:grid-cols-2 gap-4 ${
-                      isDark ? 'border-white/10' : 'border-[#E8E6DF]'
-                    }`}
-                  >
+                  <div className="md:col-span-2 pt-2 border-t border-[var(--line)] grid grid-cols-1 md:grid-cols-2 gap-4">
                     <DateTimePicker
                       label="Start Date & Time"
                       value={startAt}
@@ -777,158 +812,108 @@ export function ManagerEventDetailClient({
                       onChange={(val) => setCustomEndAt(val)}
                       min={startAt}
                     />
-
-                    <div className="md:col-span-2">
-                      <DateTimePicker
-                        label="Registration Deadline (Optional)"
-                        value={registrationDeadline}
-                        onChange={(val) => setCustomRegistrationDeadline(val)}
-                        max={startAt || undefined}
-                      />
-                      <p className="text-[11px] text-slate-400 mt-1">
-                        When student registrations and ticket sales automatically close. Defaults to event start time if omitted.
-                      </p>
-                    </div>
                   </div>
 
-                  {/* Team Registration Settings */}
-                  <div
-                    className={`md:col-span-2 pt-2 border-t ${
-                      isDark ? 'border-white/10' : 'border-[#E8E6DF]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-3">
+                  {/* Registration Deadline */}
+                  <div className="md:col-span-2 space-y-1.5">
+                    <DateTimePicker
+                      label="Registration Deadline (Optional)"
+                      value={registrationDeadline}
+                      onChange={(val) => setCustomRegistrationDeadline(val)}
+                      max={startAt}
+                    />
+                    <p className="text-[11px] text-[var(--ink-soft)]">
+                      When student registrations and ticket sales automatically close. Defaults to event start time if omitted.
+                    </p>
+                  </div>
+
+                  {/* Team Registration */}
+                  <div className="md:col-span-2 pt-3 border-t border-[var(--line)] space-y-3">
+                    <div className="flex items-center justify-between gap-4">
                       <div>
-                        <span className={`block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                        <p className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                           Team Registration
-                        </span>
-                        <p className="text-[11px] text-slate-400">
+                        </p>
+                        <p className="text-[11px] text-[var(--ink-soft)] mt-0.5">
                           Allow participants to register as a team with a team leader and teammates.
                         </p>
                       </div>
                       <button
                         type="button"
-                        onClick={() => setCustomIsTeamEvent(!isTeamEvent)}
-                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
-                          isTeamEvent ? 'bg-indigo-600' : isDark ? 'bg-slate-800' : 'bg-slate-300'
+                        role="switch"
+                        aria-checked={enableTeamRegistration}
+                        onClick={() => setCustomTeamEnabled(!enableTeamRegistration)}
+                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:ring-offset-2 ${
+                          enableTeamRegistration ? 'bg-[var(--primary)]' : 'bg-[var(--line)]'
                         }`}
                       >
                         <span
-                          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                            isTeamEvent ? 'translate-x-6' : 'translate-x-1'
+                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ${
+                            enableTeamRegistration ? 'translate-x-5' : 'translate-x-0'
                           }`}
                         />
                       </button>
                     </div>
 
-                    {isTeamEvent && (
-                      <div className={`p-4 rounded-xl border space-y-4 ${
-                        isDark ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'
-                      }`}>
+                    {enableTeamRegistration && (
+                      <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)]/60 p-4 space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
-                            <label className={`block text-xs font-semibold mb-1 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                            <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
                               Min Team Size *
                             </label>
                             <input
                               type="number"
-                              min="2"
-                              max="20"
+                              min={2}
+                              max={10}
                               value={minTeamSize}
-                              onChange={(e) => setCustomMinTeamSize(e.target.value)}
-                              className={`w-full px-3 py-2 text-xs rounded-xl border transition ${
-                                isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
-                              }`}
-                              required={isTeamEvent}
+                              onChange={(e) => {
+                                const val = Math.max(2, Math.min(10, Number(e.target.value) || 2));
+                                setCustomMinTeamSize(val);
+                                if (maxTeamSize < val) {
+                                  setCustomMaxTeamSize(val);
+                                }
+                              }}
+                              className="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-all"
+                              required
                             />
                           </div>
+
                           <div>
-                            <label className={`block text-xs font-semibold mb-1 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                            <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
                               Max Team Size *
                             </label>
                             <input
                               type="number"
-                              min={minTeamSize || '2'}
-                              max="20"
+                              min={minTeamSize}
+                              max={20}
                               value={maxTeamSize}
-                              onChange={(e) => setCustomMaxTeamSize(e.target.value)}
-                              className={`w-full px-3 py-2 text-xs rounded-xl border transition ${
-                                isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
-                              }`}
-                              required={isTeamEvent}
+                              onChange={(e) => {
+                                const val = Math.max(minTeamSize, Math.min(20, Number(e.target.value) || minTeamSize));
+                                setCustomMaxTeamSize(val);
+                              }}
+                              className="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-all"
+                              required
                             />
                           </div>
                         </div>
 
-                        <div>
-                          <label className="flex items-center gap-2.5 cursor-pointer mt-1">
-                            <input
-                              type="checkbox"
-                              checked={allowIndividual}
-                              onChange={(e) => setCustomAllowIndividual(e.target.checked)}
-                              className="rounded border-slate-700 text-[#00F0FF] focus:ring-[#00F0FF]"
-                            />
-                            <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                        <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={allowIndividualRegistration}
+                            onChange={(e) => setCustomAllowSolo(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)]"
+                          />
+                          <div className="text-xs">
+                            <span className="font-bold text-[var(--ink)] block">
                               Allow Solo / Individual Registrations
                             </span>
-                          </label>
-                          <p className="text-[11px] text-slate-400 mt-0.5 ml-6">
-                            Candidates can choose to register either as a single individual or form a team.
-                          </p>
-                        </div>
-
-                        {event?.isPaid && (
-                          <div>
-                            <label className={`block text-xs font-semibold mb-1 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                              Team Pricing Model
-                            </label>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1">
-                              <label className={`flex items-start gap-2.5 p-3 rounded-lg border cursor-pointer transition ${
-                                feeModel === 'PER_TEAM'
-                                  ? isDark ? 'border-indigo-500 bg-indigo-500/10' : 'border-indigo-600 bg-indigo-50'
-                                  : isDark ? 'border-slate-800' : 'border-slate-200'
-                              }`}>
-                                <input
-                                  type="radio"
-                                  name="editFeeModel"
-                                  checked={feeModel === 'PER_TEAM'}
-                                  onChange={() => setCustomFeeModel('PER_TEAM')}
-                                  className="mt-0.5 text-indigo-600 focus:ring-indigo-500"
-                                />
-                                <div>
-                                  <p className={`text-xs font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                                    Flat Fee per Team
-                                  </p>
-                                  <p className="text-[11px] text-slate-400">
-                                    Fixed ₹{event?.fee || 0} total for the entire team.
-                                  </p>
-                                </div>
-                              </label>
-
-                              <label className={`flex items-start gap-2.5 p-3 rounded-lg border cursor-pointer transition ${
-                                feeModel === 'PER_MEMBER'
-                                  ? isDark ? 'border-indigo-500 bg-indigo-500/10' : 'border-indigo-600 bg-indigo-50'
-                                  : isDark ? 'border-slate-800' : 'border-slate-200'
-                              }`}>
-                                <input
-                                  type="radio"
-                                  name="editFeeModel"
-                                  checked={feeModel === 'PER_MEMBER'}
-                                  onChange={() => setCustomFeeModel('PER_MEMBER')}
-                                  className="mt-0.5 text-indigo-600 focus:ring-indigo-500"
-                                />
-                                <div>
-                                  <p className={`text-xs font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                                    Per Member Fee
-                                  </p>
-                                  <p className="text-[11px] text-slate-400">
-                                    ₹{event?.fee || 0} × total team members ({minTeamSize}–{maxTeamSize} members).
-                                  </p>
-                                </div>
-                              </label>
-                            </div>
+                            <span className="text-[11px] text-[var(--ink-soft)]">
+                              Candidates can choose to register either as a single individual or form a team.
+                            </span>
                           </div>
-                        )}
+                        </label>
                       </div>
                     )}
                   </div>
@@ -938,7 +923,7 @@ export function ManagerEventDetailClient({
                   <button
                     type="submit"
                     disabled={updateEventMutation.isPending}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#FF5733] hover:bg-[#E64A26] text-white font-extrabold text-xs uppercase tracking-wider rounded-full shadow-md transition disabled:opacity-50 cursor-pointer"
+                    className="inline-flex min-h-11 items-center gap-2 px-6 py-2.5 bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     {updateEventMutation.isPending ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -952,26 +937,23 @@ export function ManagerEventDetailClient({
             </div>
 
             {/* Section 2: Cover Image Section */}
-            <div
-              className={`rounded-3xl p-6 lg:p-8 shadow-sm space-y-6 border ${
-                isDark ? 'bg-[#12141C] border-white/10' : 'bg-white border-[#E2E0D5]'
-              }`}
-            >
-              <h2
-                className={`font-['Syne',sans-serif] text-xl font-black uppercase tracking-tight flex items-center gap-2 ${
-                  isDark ? 'text-white' : 'text-[#0F172A]'
-                }`}
-              >
-                <ImageIcon className="w-5 h-5 text-[#FF5733]" />
-                <span>Event Cover Image</span>
-              </h2>
+            <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 lg:p-8 space-y-6 shadow-xs">
+              <div className="flex items-center gap-3 border-b border-[var(--line)] pb-4">
+                <div className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
+                  <ImageIcon className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink)]">
+                    Event Cover Image
+                  </h2>
+                  <p className="text-xs text-[var(--ink-soft)]">
+                    Upload a high-resolution cover image to showcase on the campus event feed
+                  </p>
+                </div>
+              </div>
 
               <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
-                <div
-                  className={`relative w-full md:w-80 h-44 rounded-2xl border overflow-hidden shrink-0 ${
-                    isDark ? 'bg-slate-900 border-white/10' : 'bg-[#FAF9F5] border-[#E2E0D5]'
-                  }`}
-                >
+                <div className="relative w-full md:w-80 h-44 rounded-2xl border border-[var(--line)] bg-[var(--bg)]/50 overflow-hidden shrink-0 shadow-xs">
                   {event.coverImage?.url ? (
                     <img
                       src={event.coverImage.url}
@@ -979,9 +961,9 @@ export function ManagerEventDetailClient({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center p-4 text-center text-slate-400">
+                    <div className="w-full h-full flex items-center justify-center p-4 text-center text-[var(--ink-soft)]">
                       <div className="space-y-1">
-                        <Sparkles className="w-6 h-6 text-[#FF5733]/60 mx-auto" />
+                        <ImageIcon className="w-6 h-6 text-[var(--primary)]/60 mx-auto" />
                         <p className="text-xs font-semibold">No cover image uploaded</p>
                       </div>
                     </div>
@@ -989,12 +971,12 @@ export function ManagerEventDetailClient({
                 </div>
 
                 <div className="space-y-3">
-                  <p className="text-xs text-slate-400 font-medium leading-relaxed">
-                    Upload a high-resolution cover image to showcase on the campus event feed.
+                  <p className="text-xs text-[var(--ink-soft)] font-medium leading-relaxed">
+                    Recommended ratio 16:9. Displayed full-bleed across student portal feeds, RSVPs, and certificates.
                   </p>
 
                   <div className="flex items-center gap-3">
-                    <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 bg-[#FF5733] hover:bg-[#E64A26] text-white text-xs font-extrabold uppercase tracking-wider rounded-full shadow-md transition">
+                    <label className="cursor-pointer inline-flex min-h-10 items-center gap-2 px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white text-xs font-bold rounded-xl shadow-xs transition-colors">
                       {coverUploading ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
@@ -1016,7 +998,7 @@ export function ManagerEventDetailClient({
                       <button
                         onClick={handleCoverDelete}
                         disabled={coverUploading || coverDeleting}
-                        className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/30 text-xs font-extrabold uppercase tracking-wider rounded-full transition cursor-pointer"
+                        className="inline-flex min-h-10 items-center gap-1.5 px-3 py-2 border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-bold rounded-xl transition-colors cursor-pointer"
                       >
                         {coverDeleting ? (
                           <Loader2 className="w-4 h-4 animate-spin" />
@@ -1032,31 +1014,23 @@ export function ManagerEventDetailClient({
             </div>
 
             {/* Section 3: Event Photo Gallery */}
-            <div
-              className={`rounded-3xl p-6 lg:p-8 shadow-sm space-y-6 border ${
-                isDark ? 'bg-[#12141C] border-white/10' : 'bg-white border-[#E2E0D5]'
-              }`}
-            >
-              <div
-                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4 ${
-                  isDark ? 'border-white/10' : 'border-[#E8E6DF]'
-                }`}
-              >
-                <div>
-                  <h2
-                    className={`font-['Syne',sans-serif] text-xl font-black uppercase tracking-tight flex items-center gap-2 ${
-                      isDark ? 'text-white' : 'text-[#2563EB]'
-                    }`}
-                  >
-                    <ImageIcon className="w-5 h-5 text-[#2563EB]" />
-                    <span>Photo Gallery</span>
-                  </h2>
-                  <p className="text-xs text-slate-400 font-medium">
-                    Upload photos captured during or after the event
-                  </p>
+            <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 lg:p-8 space-y-6 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--line)] pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
+                    <ImageIcon className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink)]">
+                      Photo Gallery
+                    </h2>
+                    <p className="text-xs text-[var(--ink-soft)]">
+                      Upload photos captured during or after the event
+                    </p>
+                  </div>
                 </div>
 
-                <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-extrabold uppercase tracking-wider rounded-full shadow-md transition">
+                <label className="cursor-pointer inline-flex min-h-10 items-center gap-2 px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white text-xs font-bold rounded-xl shadow-xs transition-colors">
                   {galleryUploading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
@@ -1075,21 +1049,13 @@ export function ManagerEventDetailClient({
               </div>
 
               {gallery.length === 0 ? (
-                <div
-                  className={`p-8 text-center rounded-2xl border ${
-                    isDark ? 'bg-slate-900 border-white/10' : 'bg-[#FAF9F5] border-[#E2E0D5]'
-                  }`}
-                >
-                  <ImageIcon className="w-8 h-8 text-slate-500 mx-auto mb-2" />
-                  <p
-                    className={`text-sm font-semibold ${
-                      isDark ? 'text-slate-300' : 'text-[#0F172A]'
-                    }`}
-                  >
+                <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--bg)]/50 p-8 text-center">
+                  <ImageIcon className="w-8 h-8 text-[var(--ink-soft)]/50 mx-auto mb-2" />
+                  <p className="text-sm font-bold text-[var(--ink)] font-display">
                     No photos in gallery yet
                   </p>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Upload event photos to allow campus visitors to view the gallery.
+                  <p className="text-xs text-[var(--ink-soft)] mt-1">
+                    Upload event photos to allow campus visitors to view the gallery on public event pages.
                   </p>
                 </div>
               ) : (
@@ -1097,18 +1063,18 @@ export function ManagerEventDetailClient({
                   {gallery.map((img, idx) => (
                     <div
                       key={img.publicId || idx}
-                      className="relative group rounded-2xl overflow-hidden border border-slate-700/50 aspect-square bg-slate-950"
+                      className="relative group rounded-2xl overflow-hidden border border-[var(--line)] aspect-square bg-[var(--bg)] shadow-xs"
                     >
                       <img
                         src={img.url}
                         alt={`Gallery ${idx + 1}`}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
 
                       <button
                         onClick={() => img.publicId && handleGalleryImageDelete(img.publicId)}
                         disabled={deletingPublicId === img.publicId}
-                        className="absolute top-2 right-2 p-2 bg-rose-950/80 hover:bg-rose-600 text-white rounded-full border border-rose-500/40 transition opacity-90 group-hover:opacity-100 shadow-lg cursor-pointer"
+                        className="absolute top-2 right-2 p-2 bg-rose-600/90 hover:bg-rose-600 text-white rounded-full transition opacity-90 group-hover:opacity-100 shadow-md cursor-pointer"
                         title="Delete Photo"
                       >
                         {deletingPublicId === img.publicId ? (
@@ -1125,311 +1091,849 @@ export function ManagerEventDetailClient({
 
             {/* Section 4: Attendees / Registrations Section */}
             <div
-              className={`rounded-3xl p-6 lg:p-8 shadow-sm space-y-6 border ${
-                isDark ? 'bg-[#12141C] border-white/10' : 'bg-white border-[#E2E0D5]'
-              }`}
+              ref={attendeesTopRef}
+              className="scroll-mt-24 [overflow-anchor:none] rounded-2xl sm:rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-3.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 shadow-xs"
             >
-              <div
-                className={`flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4 ${
-                  isDark ? 'border-white/10' : 'border-[#E8E6DF]'
-                }`}
-              >
+              <div className="space-y-3 border-b border-[var(--line)] pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-emerald-500/10 text-emerald-500 rounded-xl">
-                    <Users className="w-5 h-5" />
+                  <div className="grid h-9 w-9 sm:h-10 sm:w-10 shrink-0 place-items-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
+                    <Users className="h-4 w-4 sm:h-5 sm:w-5" />
                   </div>
-                  <div>
-                    <h2
-                      className={`font-['Syne',sans-serif] text-xl font-black uppercase tracking-tight ${
-                        isDark ? 'text-white' : 'text-[#0F172A]'
-                      }`}
-                    >
+                  <div className="min-w-0">
+                    <h2 className="font-display text-base sm:text-lg font-bold tracking-tight text-[var(--ink)]">
                       Event Attendees
                     </h2>
-                    <p className="text-xs text-slate-400 font-medium">
+                    <p className="text-xs text-[var(--ink-soft)] truncate sm:whitespace-normal">
                       Registered campus students, cross-college attendees, and external guests
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleExportCsv}
-                    disabled={isExporting}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                      isDark
-                        ? 'border-white/10 hover:bg-white/5 text-slate-300'
-                        : 'border-slate-200 hover:bg-slate-100 text-slate-700'
-                    }`}
-                  >
-                    <Download className={`w-3.5 h-3.5 ${isExporting ? 'animate-bounce' : ''}`} />
-                    <span>{isExporting ? 'Exporting...' : 'Export CSV'}</span>
-                  </button>
+                {/* Compact row: Registered / Capacity progress + Export CSV */}
+                {(() => {
+                  const totalRegistered = attendeesData?.total || 0;
+                  const capacity = event.capacity || 0;
+                  const fillPct = capacity > 0 ? Math.min(100, Math.round((totalRegistered / capacity) * 100)) : 0;
+                  return (
+                    <div className="flex items-center justify-between gap-3 pt-1">
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)]">
+                          <span className="whitespace-nowrap">
+                            {capacity > 0
+                              ? `${totalRegistered} / ${capacity} registered`
+                              : `${totalRegistered} registered`}
+                          </span>
+                        </div>
+                        {capacity > 0 && (
+                          <div
+                            className="h-1.5 w-full max-w-[220px] rounded-full bg-[var(--line)] overflow-hidden"
+                            role="progressbar"
+                            aria-valuenow={totalRegistered}
+                            aria-valuemin={0}
+                            aria-valuemax={capacity}
+                          >
+                            <div
+                              className="h-full rounded-full bg-[var(--primary)] transition-all duration-300"
+                              style={{ width: `${fillPct}%` }}
+                            />
+                          </div>
+                        )}
+                      </div>
 
-                  <span
-                    className={`px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider border ${
-                      isDark
-                        ? 'bg-slate-800 text-slate-300 border-slate-700'
-                        : 'bg-[#FAF9F5] text-[#0F172A] border-[#E2E0D5]'
-                    }`}
-                  >
-                    {attendeesData?.total || 0} Registered
-                    {event.capacity ? ` / ${event.capacity} Capacity` : ''}
-                  </span>
-                </div>
+                      <button
+                        type="button"
+                        onClick={handleExportCsv}
+                        disabled={isExporting}
+                        className="inline-flex min-h-9 shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--primary-soft)]/60 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
+                      >
+                        <Download className={`w-3.5 h-3.5 ${isExporting ? 'animate-bounce' : ''}`} />
+                        <span>{isExporting ? 'Exporting...' : 'Export CSV'}</span>
+                      </button>
+                    </div>
+                  );
+                })()}
               </div>
 
-              {/* Participant Type Filters */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-xs font-bold text-slate-400 flex items-center gap-1 mr-1">
+              {/* Horizontally Scrollable Participant Type Filters */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                <span className="text-xs font-bold text-[var(--ink-soft)] flex items-center gap-1 mr-1 shrink-0 whitespace-nowrap">
                   <Filter className="w-3.5 h-3.5" /> Filter:
                 </span>
+                {(['ALL', 'STUDENT', 'EXTERNAL'] as const).map((type) => {
+                  const isActive = participantTypeFilter === type;
+                  const label = type === 'ALL' ? 'All' : type === 'STUDENT' ? 'Students' : 'External Guests';
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => {
+                        setParticipantTypeFilter(type);
+                        setAttendeePage(1);
+                        setExpandedAttendeeId(null);
+                      }}
+                      className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[var(--primary)] text-white shadow-xs'
+                          : 'border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-soft)] hover:bg-[var(--primary-soft)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Search Input + Refresh Button above the list */}
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-soft)]" />
+                  <input
+                    type="text"
+                    value={attendeeSearch}
+                    onChange={(e) => {
+                      setAttendeeSearch(e.target.value);
+                      setAttendeePage(1);
+                    }}
+                    placeholder="Search by name, email, roll no, or college..."
+                    aria-label="Search attendees"
+                    className="w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] pl-9 pr-9 py-2 text-xs font-medium text-[var(--ink)] placeholder:text-[var(--ink-soft)]/70 focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/15 transition-all"
+                  />
+                  {attendeeSearch && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAttendeeSearch('');
+                        setAttendeePage(1);
+                      }}
+                      aria-label="Clear search"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[var(--ink-soft)] hover:text-[var(--ink)] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => { setParticipantTypeFilter('ALL'); setAttendeePage(1); }}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    participantTypeFilter === 'ALL'
-                      ? 'bg-[#FF5733] text-white shadow-sm'
-                      : isDark ? 'bg-white/5 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
-                  }`}
+                  onClick={() => refetchAttendees()}
+                  disabled={attendeesFetching}
+                  aria-label="Refresh attendees"
+                  title="Refresh attendees"
+                  className="inline-flex h-9 w-9 sm:w-auto sm:px-3 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--ink)] hover:bg-[var(--primary-soft)]/60 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs"
                 >
-                  All
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setParticipantTypeFilter('STUDENT'); setAttendeePage(1); }}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    participantTypeFilter === 'STUDENT'
-                      ? 'bg-[#FF5733] text-white shadow-sm'
-                      : isDark ? 'bg-white/5 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Students
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setParticipantTypeFilter('EXTERNAL'); setAttendeePage(1); }}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    participantTypeFilter === 'EXTERNAL'
-                      ? 'bg-[#FF5733] text-white shadow-sm'
-                      : isDark ? 'bg-white/5 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  External Guests
+                  <RefreshCw className={`w-3.5 h-3.5 ${attendeesFetching ? 'animate-spin text-[var(--primary)]' : ''}`} />
+                  <span className="hidden sm:inline">Refresh</span>
                 </button>
               </div>
 
               {attendeesLoading ? (
-                <div className="py-8 text-center text-slate-400">
-                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#FF5733]" />
+                <div className="py-8 text-center text-[var(--ink-soft)]">
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[var(--primary)]" />
                   <p className="text-xs font-semibold">Loading attendee list...</p>
                 </div>
               ) : attendeesError ? (
-                <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-2xl flex items-center justify-between text-rose-300 text-xs">
+                <div className="p-4 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-2xl flex items-center justify-between text-rose-700 dark:text-rose-300 text-xs">
                   <span>Failed to load attendee registrations.</span>
                   <button
                     onClick={() => refetchAttendees()}
-                    className="underline font-bold"
+                    className="underline font-bold cursor-pointer"
                   >
                     Retry
                   </button>
                 </div>
               ) : !attendeesData?.registrations || attendeesData.registrations.length === 0 ? (
-                <div className="py-8 text-center text-slate-400 text-xs font-medium">
+                <div className="py-8 text-center text-[var(--ink-soft)] text-xs font-medium">
                   {participantTypeFilter === 'ALL'
                     ? 'No attendees have registered for this event yet.'
                     : `No ${participantTypeFilter.toLowerCase()} attendees found.`}
                 </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr
-                          className={`border-b text-[10px] font-black uppercase tracking-wider ${
-                            isDark
-                              ? 'border-white/10 text-slate-400'
-                              : 'border-[#E8E6DF] text-[#64748B]'
-                          }`}
-                        >
-                          <th className="py-3 px-4">Attendee</th>
-                          <th className="py-3 px-4">Type</th>
-                          <th className="py-3 px-4">Roll No</th>
-                          <th className="py-3 px-4">Phone</th>
-                          <th className="py-3 px-4">Dept & Year</th>
-                          <th className="py-3 px-4">Institution / College</th>
-                          <th className="py-3 px-4">Registered Date</th>
-                          <th className="py-3 px-4">Payment & Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/5">
-                        {attendeesData.registrations.map((reg) => {
-                          const displayName =
-                            (typeof reg.participantName === 'string' && reg.participantName.trim()) ||
-                            (typeof reg.user?.name === 'string' && reg.user.name.trim()) ||
-                            'Anonymous Attendee';
-                          const displayInitials = displayName.slice(0, 2).toUpperCase();
-                          const displayEmail = reg.participantEmail || reg.user?.email || '—';
-                          const isExternal = reg.participantType === 'EXTERNAL';
-                          const isCross = Boolean(reg.homeCollegeId && event?.collegeId && reg.homeCollegeId !== event.collegeId);
-                          const institutionOrRoll =
-                            reg.participantCollegeName ||
-                            reg.participantRollNumber ||
-                            (isExternal ? 'Guest / External' : 'Campus Student');
+              ) : filteredRegistrations.length === 0 ? (
+                <div className="py-8 text-center text-[var(--ink-soft)] text-xs font-medium">
+                  No attendees found.
+                </div>
+              ) : (() => {
+                const formatRegisteredDate = (dateStr?: string | null) => {
+                  if (!dateStr) return '—';
+                  const d = new Date(dateStr);
+                  if (isNaN(d.getTime())) return '—';
+                  return d.toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  });
+                };
 
-                          const formatRegisteredDate = (dateStr?: string | null) => {
-                            if (!dateStr) return '—';
-                            const d = new Date(dateStr);
-                            if (isNaN(d.getTime())) return '—';
-                            return d.toLocaleDateString('en-US', {
-                              month: 'short',
-                              day: 'numeric',
-                              year: 'numeric',
-                              hour: 'numeric',
-                              minute: '2-digit',
-                            });
-                          };
+                return (
+                  <div className="space-y-4">
+                      {/* Mobile (≤767px): Stacked Expandable Card List */}
+                      <div className="md:hidden space-y-2.5">
+                        {paginatedRegistrations.map((reg) => {
+                            const ext = reg as unknown as {
+                              participantPhone?: string | null;
+                              teamName?: string | null;
+                              team?: { name?: string | null } | null;
+                              externalParticipant?: { phone?: string | null } | null;
+                              user?: { phone?: string | null; rollNumber?: string | null } | null;
+                            };
+                            const answers = (reg.formAnswers || {}) as Record<string, unknown>;
+                            const teamLeader = (
+                              answers.teamLeader && typeof answers.teamLeader === 'object'
+                                ? answers.teamLeader
+                                : {}
+                            ) as Record<string, unknown>;
+                            const teamMembers = Array.isArray(answers.teamMembers)
+                              ? (answers.teamMembers as Array<Record<string, unknown>>)
+                              : [];
+                            const teamName =
+                              ext.teamName ||
+                              ext.team?.name ||
+                              (typeof answers.teamName === 'string' && answers.teamName.trim()
+                                ? answers.teamName.trim()
+                                : null);
+                            const isTeam = Boolean(
+                              answers.isTeamRegistration ||
+                                answers.registrationType === 'team' ||
+                                teamMembers.length > 0 ||
+                                teamName
+                            );
 
-                          const answers = (reg.formAnswers || reg.customFormAnswers) as Record<string, any> | null;
-                          const isTeam = Boolean(answers?.isTeamRegistration);
-                          const teamName = answers?.teamName;
-                          const teamSize = answers?.teamSize || (Array.isArray(answers?.teamMembers) ? answers.teamMembers.length + 1 : undefined);
+                            const pickStr = (...vals: unknown[]) => {
+                              for (const v of vals) {
+                                if (typeof v === 'string' && v.trim()) return v.trim();
+                              }
+                              return null;
+                            };
 
-                          return (
-                            <tr
-                              key={reg.id}
-                              className={`transition-colors ${
-                                isDark
-                                  ? 'hover:bg-white/5 text-slate-200'
-                                  : 'hover:bg-slate-50 text-[#0F172A]'
-                              }`}
-                            >
-                              <td className="py-3 px-4">
-                                <div className="flex items-center gap-3">
-                                  {reg.user?.avatarUrl ? (
-                                    <img
-                                      src={reg.user.avatarUrl}
-                                      alt={displayName}
-                                      className="w-8 h-8 rounded-full object-cover border border-white/10 shrink-0"
-                                    />
-                                  ) : (
-                                    <div
-                                      className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs uppercase shrink-0 ${
-                                        isExternal ? 'bg-orange-500 text-white' : 'bg-[#FF5733] text-white'
+                            const displayName =
+                              pickStr(reg.participantName, reg.user?.name, teamLeader.name) ||
+                              'Anonymous Attendee';
+                            const displayEmail =
+                              pickStr(reg.participantEmail, reg.user?.email, teamLeader.email) || '—';
+                            const isExternal = reg.participantType === 'EXTERNAL';
+                            const phone =
+                              pickStr(
+                                ext.participantPhone,
+                                ext.user?.phone,
+                                ext.externalParticipant?.phone,
+                                answers.phone,
+                                teamLeader.phone
+                              ) || '—';
+                            const rollNumber =
+                              pickStr(
+                                reg.participantRollNumber,
+                                ext.user?.rollNumber,
+                                teamLeader.rollNumber
+                              ) || '—';
+                            const collegeName =
+                              pickStr(
+                                reg.participantCollegeName,
+                                teamLeader.collegeName,
+                                teamLeader.institutionName
+                              ) || (isExternal ? 'Guest / External' : 'Campus Student');
+                            const isExpanded = expandedAttendeeId === reg.id;
+
+                            return (
+                              <div
+                                key={reg.id}
+                                className="rounded-2xl border border-[var(--line)] bg-[var(--bg)]/60 transition-colors overflow-hidden"
+                              >
+                                <button
+                                  type="button"
+                                  aria-expanded={isExpanded}
+                                  onClick={() =>
+                                    setExpandedAttendeeId((prev) => (prev === reg.id ? null : reg.id))
+                                  }
+                                  className="w-full p-3.5 text-left cursor-pointer"
+                                >
+                                  <div className="min-w-0 space-y-1">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <span className="font-bold text-sm text-[var(--ink)] truncate">
+                                        {displayName}
+                                      </span>
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        {isTeam ? (
+                                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/25 whitespace-nowrap">
+                                            Team
+                                          </span>
+                                        ) : (
+                                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 whitespace-nowrap">
+                                            Individual
+                                          </span>
+                                        )}
+                                        <ChevronDown
+                                          className={`w-4 h-4 text-[var(--ink-soft)] transition-transform ${
+                                            isExpanded ? 'rotate-180' : ''
+                                          }`}
+                                        />
+                                      </div>
+                                    </div>
+
+                                    <p
+                                      className={`text-xs text-[var(--ink-soft)] ${
+                                        isExpanded ? 'break-all' : 'truncate'
                                       }`}
                                     >
-                                      {displayInitials}
-                                    </div>
-                                  )}
-                                  <div>
-                                    <span className="font-bold block">{displayName}</span>
-                                    <span className="text-[10px] text-slate-400 block">{displayEmail}</span>
-                                    {isTeam && (
-                                      <button
-                                        type="button"
-                                        onClick={() => setViewingRosterAttendee(reg)}
-                                        className="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 hover:bg-indigo-500/30 transition cursor-pointer"
-                                      >
-                                        <Users className="w-3 h-3" />
-                                        <span>Team: {teamName || 'Team'} ({teamSize || 1})</span>
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="py-3 px-4">
-                                {isExternal ? (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-orange-500/15 text-orange-400 border border-orange-500/30">
-                                    External Guest
-                                  </span>
-                                ) : isCross ? (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
-                                    Cross-College
-                                  </span>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                                    Student
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-3 px-4">
-                                <span className="font-mono text-[11px] text-slate-300">
-                                  {reg.participantRollNumber || answers?.rollNumber || '—'}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4 text-slate-400">
-                                {reg.participantPhone || answers?.phone || '—'}
-                              </td>
-                              <td className="py-3 px-4 text-slate-400">
-                                {[reg.participantDepartment || answers?.department, reg.participantYearOfStudy || answers?.yearOfStudy].filter(Boolean).join(' • ') || '—'}
-                              </td>
-                              <td className="py-3 px-4 text-slate-400">{institutionOrRoll}</td>
-                              <td className="py-3 px-4 text-slate-400">
-                                {formatRegisteredDate(reg.registeredAt)}
-                              </td>
-                              <td className="py-3 px-4">
-                                {reg.isUserDeleted ? (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/20">
-                                    User Deleted (Snapshot)
-                                  </span>
-                                ) : reg.paymentTransaction ? (
-                                  <div className="space-y-0.5">
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-purple-500/15 text-purple-400 border border-purple-500/30">
-                                        Paid ₹{Number(reg.paymentTransaction.amount) || 0}
-                                      </span>
-                                      {reg.paymentTransaction.status === 'REFUNDED' && (
-                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-blue-500/20 text-blue-400">
-                                          Refunded
+                                      {displayEmail}
+                                    </p>
+
+                                    {teamName && (
+                                      <div className="pt-0.5 flex flex-wrap items-center gap-1.5">
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--surface)] text-[var(--ink)] border border-[var(--line)] max-w-full">
+                                          <Users className="w-3 h-3 text-[var(--primary)] shrink-0" />
+                                          <span className="truncate">{teamName}</span>
                                         </span>
-                                      )}
-                                    </div>
-                                    {typeof reg.paymentTransaction.id === 'string' && (
-                                      <div className="text-[9px] font-mono text-slate-400 truncate max-w-[120px]" title={reg.paymentTransaction.id}>
-                                        Txn: {reg.paymentTransaction.id.slice(0, 8)}...
                                       </div>
                                     )}
                                   </div>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/10 text-emerald-400">
-                                    Confirmed (Free)
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                                </button>
 
-                  {/* Attendees Pagination */}
-                  {(attendeesData.totalPages || 1) > 1 && (
-                    <div className="flex items-center justify-between pt-3 border-t border-white/10">
-                      <span className="text-xs text-slate-400">
-                        Page {attendeePage} of {attendeesData.totalPages}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          disabled={attendeePage <= 1}
-                          onClick={() => setAttendeePage((p) => Math.max(1, p - 1))}
-                          className="p-2 rounded-xl border border-white/10 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white/5"
-                        >
-                          <ChevronLeft className="w-4 h-4" />
-                        </button>
-                        <button
-                          disabled={attendeePage >= (attendeesData.totalPages || 1)}
-                          onClick={() => setAttendeePage((p) => p + 1)}
-                          className="p-2 rounded-xl border border-white/10 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white/5"
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
+                                {isExpanded && (
+                                  <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--line)]/70 space-y-3 text-xs">
+                                    {isTeam ? (
+                                      <>
+                                        {/* Team Lead Section */}
+                                        <div className="space-y-2">
+                                          <p className="text-[10px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                                            Team Lead
+                                          </p>
+                                          <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)]/70 p-2.5 grid grid-cols-2 gap-x-3 gap-y-2">
+                                            <div className="min-w-0 col-span-2">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                Name
+                                              </p>
+                                              <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                {displayName}
+                                              </p>
+                                            </div>
+                                            <div className="min-w-0 col-span-2">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                Email
+                                              </p>
+                                              <p className="font-medium text-[var(--ink)] break-all mt-0.5">
+                                                {displayEmail}
+                                              </p>
+                                            </div>
+                                            <div className="min-w-0">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                Phone
+                                              </p>
+                                              <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                {phone}
+                                              </p>
+                                            </div>
+                                            <div className="min-w-0">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                Roll Number
+                                              </p>
+                                              <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                {rollNumber}
+                                              </p>
+                                            </div>
+                                            <div className="min-w-0">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                College
+                                              </p>
+                                              <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                {collegeName}
+                                              </p>
+                                            </div>
+                                            <div className="min-w-0">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                Registered At
+                                              </p>
+                                              <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                {formatRegisteredDate(reg.registeredAt)}
+                                              </p>
+                                            </div>
+                                          </div>
+                                        </div>
+
+                                        {/* Team Members Section */}
+                                        <div className="space-y-2">
+                                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                            Team Members ({teamMembers.length})
+                                          </p>
+                                          {teamMembers.length === 0 ? (
+                                            <p className="text-[11px] text-[var(--ink-soft)] italic">
+                                              No additional team members listed.
+                                            </p>
+                                          ) : (
+                                            <div className="space-y-2">
+                                              {teamMembers.map((member, mIdx) => {
+                                                const mName = pickStr(member?.name) || '—';
+                                                const mEmail = pickStr(member?.email) || '—';
+                                                const mPhone = pickStr(member?.phone) || '—';
+                                                const mRoll = pickStr(member?.rollNumber) || '—';
+                                                const mCollege =
+                                                  pickStr(member?.collegeName, member?.institutionName) ||
+                                                  '—';
+                                                return (
+                                                  <div
+                                                    key={`${reg.id}-member-${mIdx}`}
+                                                    className="rounded-xl border border-[var(--line)] bg-[var(--surface)]/50 p-2.5 space-y-2"
+                                                  >
+                                                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">
+                                                      Member {mIdx + 1}
+                                                    </p>
+                                                    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                                                      <div className="min-w-0 col-span-2">
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                          Name
+                                                        </p>
+                                                        <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                          {mName}
+                                                        </p>
+                                                      </div>
+                                                      <div className="min-w-0 col-span-2">
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                          Email
+                                                        </p>
+                                                        <p className="font-medium text-[var(--ink)] break-all mt-0.5">
+                                                          {mEmail}
+                                                        </p>
+                                                      </div>
+                                                      <div className="min-w-0">
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                          Phone
+                                                        </p>
+                                                        <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                          {mPhone}
+                                                        </p>
+                                                      </div>
+                                                      <div className="min-w-0">
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                          Roll Number
+                                                        </p>
+                                                        <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                          {mRoll}
+                                                        </p>
+                                                      </div>
+                                                      <div className="min-w-0 col-span-2">
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                          College
+                                                        </p>
+                                                        <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                          {mCollege}
+                                                        </p>
+                                                      </div>
+                                                    </div>
+                                                  </div>
+                                                );
+                                              })}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </>
+                                    ) : (
+                                      <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+                                        <div className="min-w-0">
+                                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                            Phone
+                                          </p>
+                                          <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                            {phone}
+                                          </p>
+                                        </div>
+                                        <div className="min-w-0">
+                                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                            Roll Number
+                                          </p>
+                                          <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                            {rollNumber}
+                                          </p>
+                                        </div>
+                                        <div className="min-w-0">
+                                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                            College
+                                          </p>
+                                          <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                            {collegeName}
+                                          </p>
+                                        </div>
+                                        <div className="min-w-0">
+                                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                            Registered At
+                                          </p>
+                                          <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                            {formatRegisteredDate(reg.registeredAt)}
+                                          </p>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Desktop (≥768px): Table Layout */}
+                        <div className="hidden md:block overflow-x-auto rounded-2xl border border-[var(--line)]">
+                          <table className="w-full text-left text-xs">
+                            <thead>
+                              <tr className="border-b border-[var(--line)] bg-[var(--bg)]/50 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                <th className="py-3 px-4">Attendee</th>
+                                <th className="py-3 px-4">Type</th>
+                                <th className="py-3 px-4">Roll No</th>
+                                <th className="py-3 px-4">Email</th>
+                                <th className="py-3 px-4">College</th>
+                                <th className="py-3 px-4">Registered Date</th>
+                                <th className="py-3 px-4">Payment & Status</th>
+                                <th className="py-3 px-3 w-10" aria-label="Expand team" />
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[var(--line)]/50">
+                              {paginatedRegistrations.map((reg) => {
+                                const ext = reg as unknown as {
+                                  participantPhone?: string | null;
+                                  teamName?: string | null;
+                                  team?: { name?: string | null } | null;
+                                  externalParticipant?: { phone?: string | null } | null;
+                                  user?: { phone?: string | null; rollNumber?: string | null } | null;
+                                };
+                                const answers = (reg.formAnswers || {}) as Record<string, unknown>;
+                                const teamLeader = (
+                                  answers.teamLeader && typeof answers.teamLeader === 'object'
+                                    ? answers.teamLeader
+                                    : {}
+                                ) as Record<string, unknown>;
+                                const teamMembers = Array.isArray(answers.teamMembers)
+                                  ? (answers.teamMembers as Array<Record<string, unknown>>)
+                                  : [];
+                                const pickStr = (...vals: unknown[]) => {
+                                  for (const v of vals) {
+                                    if (typeof v === 'string' && v.trim()) return v.trim();
+                                  }
+                                  return null;
+                                };
+
+                                const teamName =
+                                  pickStr(ext.teamName, ext.team?.name, answers.teamName) || null;
+                                const isTeam = Boolean(
+                                  answers.isTeamRegistration ||
+                                    answers.registrationType === 'team' ||
+                                    teamMembers.length > 0 ||
+                                    teamName
+                                );
+
+                                const displayName =
+                                  pickStr(reg.participantName, reg.user?.name, teamLeader.name) ||
+                                  'Anonymous Attendee';
+                                const displayInitials = displayName.slice(0, 2).toUpperCase();
+                                const displayEmail =
+                                  pickStr(reg.participantEmail, reg.user?.email, teamLeader.email) || '—';
+                                const isExternal = reg.participantType === 'EXTERNAL';
+                                const rollNumber =
+                                  pickStr(
+                                    reg.participantRollNumber,
+                                    ext.user?.rollNumber,
+                                    teamLeader.rollNumber
+                                  ) || '—';
+                                const collegeName =
+                                  pickStr(
+                                    reg.participantCollegeName,
+                                    teamLeader.collegeName,
+                                    teamLeader.institutionName
+                                  ) || (isExternal ? 'Guest / External' : 'Campus Student');
+                                const phone =
+                                  pickStr(
+                                    ext.participantPhone,
+                                    ext.user?.phone,
+                                    ext.externalParticipant?.phone,
+                                    answers.phone,
+                                    teamLeader.phone
+                                  ) || '—';
+
+                                const needle = attendeeSearch.trim().toLowerCase();
+                                const doesMemberMatch = (member: Record<string, unknown>) => {
+                                  if (!needle) return false;
+                                  return [
+                                    member?.name,
+                                    member?.email,
+                                    member?.rollNumber,
+                                    member?.phone,
+                                    member?.collegeName,
+                                    member?.institutionName,
+                                  ].some((v) => (typeof v === 'string' ? v : '').toLowerCase().includes(needle));
+                                };
+                                const anyMemberMatched = isTeam && needle.length > 0 && teamMembers.some(doesMemberMatch);
+                                const isExpanded =
+                                  isTeam && (Boolean(expandedDesktopTeamIds[reg.id]) || anyMemberMatched);
+
+                                return (
+                                  <React.Fragment key={reg.id}>
+                                    <tr
+                                      onClick={isTeam ? () => toggleDesktopTeamRow(reg.id) : undefined}
+                                      className={`transition-colors text-[var(--ink)] ${
+                                        isTeam
+                                          ? 'cursor-pointer hover:bg-[var(--primary-soft)]/25'
+                                          : 'hover:bg-[var(--primary-soft)]/10'
+                                      } ${isExpanded ? 'bg-[var(--primary-soft)]/15' : ''}`}
+                                    >
+                                      <td className="py-3 px-4">
+                                        <div className="flex items-center gap-3">
+                                          {reg.user?.avatarUrl ? (
+                                            <img
+                                              src={reg.user.avatarUrl}
+                                              alt={displayName}
+                                              className="w-8 h-8 rounded-full object-cover border border-[var(--line)] shrink-0"
+                                            />
+                                          ) : (
+                                            <div className="w-8 h-8 rounded-xl flex items-center justify-center font-display font-bold text-xs uppercase bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20 shadow-xs shrink-0">
+                                              {displayInitials}
+                                            </div>
+                                          )}
+                                          <div className="min-w-0">
+                                            <span className="font-bold block truncate max-w-[180px]">
+                                              {displayName}
+                                            </span>
+                                            {isTeam && teamName && (
+                                              <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-300 block truncate max-w-[180px]">
+                                                {teamName} ({teamMembers.length + 1})
+                                              </span>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </td>
+                                      <td className="py-3 px-4">
+                                        {isTeam ? (
+                                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/25 whitespace-nowrap">
+                                            Team
+                                          </span>
+                                        ) : (
+                                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 whitespace-nowrap">
+                                            Individual
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="py-3 px-4 font-mono text-[var(--ink)] whitespace-nowrap">
+                                        {rollNumber}
+                                      </td>
+                                      <td className="py-3 px-4 text-[var(--ink-soft)]">{displayEmail}</td>
+                                      <td className="py-3 px-4 text-[var(--ink-soft)]">{collegeName}</td>
+                                      <td className="py-3 px-4 text-[var(--ink-soft)] whitespace-nowrap">
+                                        {formatRegisteredDate(reg.registeredAt)}
+                                      </td>
+                                      <td className="py-3 px-4">
+                                        {reg.isUserDeleted ? (
+                                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap">
+                                            User Deleted (Snapshot)
+                                          </span>
+                                        ) : reg.paymentTransaction ? (
+                                          <div className="space-y-0.5">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20 whitespace-nowrap">
+                                                Paid ₹{Number(reg.paymentTransaction.amount) || 0}
+                                              </span>
+                                              {reg.paymentTransaction.status === 'REFUNDED' && (
+                                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-blue-500/20 text-blue-500 whitespace-nowrap">
+                                                  Refunded
+                                                </span>
+                                              )}
+                                            </div>
+                                            {typeof reg.paymentTransaction.id === 'string' && (
+                                              <div
+                                                className="text-[9px] font-mono text-[var(--ink-soft)] truncate max-w-[120px]"
+                                                title={reg.paymentTransaction.id}
+                                              >
+                                                Txn: {reg.paymentTransaction.id.slice(0, 8)}...
+                                              </div>
+                                            )}
+                                          </div>
+                                        ) : (
+                                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
+                                            Confirmed (Free)
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="py-3 px-3 text-right">
+                                        {isTeam && (
+                                          <button
+                                            type="button"
+                                            aria-expanded={isExpanded}
+                                            aria-label={isExpanded ? 'Collapse team details' : 'Expand team details'}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              toggleDesktopTeamRow(reg.id);
+                                            }}
+                                            className="p-1.5 rounded-lg hover:bg-[var(--primary-soft)] text-[var(--ink-soft)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+                                          >
+                                            <ChevronDown
+                                              className={`w-4 h-4 transition-transform duration-200 ${
+                                                isExpanded ? 'rotate-180 text-[var(--primary)]' : ''
+                                              }`}
+                                            />
+                                          </button>
+                                        )}
+                                      </td>
+                                    </tr>
+
+                                    {isTeam && isExpanded && (
+                                      <tr className="bg-[var(--bg)]/50">
+                                        <td colSpan={8} className="px-6 py-4">
+                                          <div className="space-y-4 animate-in fade-in duration-200">
+                                            {/* Expanded Header: Team Name & Total Member Count */}
+                                            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
+                                              <div className="flex items-center gap-2">
+                                                <Users className="w-4 h-4 text-purple-600 dark:text-purple-300" />
+                                                <span className="font-display text-sm font-bold text-[var(--ink)]">
+                                                  {teamName || 'Team Registration'}
+                                                </span>
+                                              </div>
+                                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20">
+                                                Total Members: {teamMembers.length + 1} (1 Lead + {teamMembers.length} Members)
+                                              </span>
+                                            </div>
+
+                                            {/* Team Lead */}
+                                            <div className="space-y-2">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                                                Team Lead
+                                              </p>
+                                              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3.5 grid grid-cols-5 gap-4">
+                                                <div>
+                                                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">Name</p>
+                                                  <p className="font-semibold text-[var(--ink)] mt-0.5">{displayName}</p>
+                                                </div>
+                                                <div>
+                                                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">Email</p>
+                                                  <p className="font-medium text-[var(--ink)] break-all mt-0.5">{displayEmail}</p>
+                                                </div>
+                                                <div>
+                                                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">Roll No</p>
+                                                  <p className="font-mono text-[var(--ink)] mt-0.5">{rollNumber}</p>
+                                                </div>
+                                                <div>
+                                                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">College</p>
+                                                  <p className="font-medium text-[var(--ink)] mt-0.5">{collegeName}</p>
+                                                </div>
+                                                <div>
+                                                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">Phone</p>
+                                                  <p className="font-medium text-[var(--ink)] mt-0.5">{phone}</p>
+                                                </div>
+                                              </div>
+                                            </div>
+
+                                            {/* Team Members */}
+                                            <div className="space-y-2">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                Team Members ({teamMembers.length})
+                                              </p>
+                                              {teamMembers.length === 0 ? (
+                                                <p className="text-xs text-[var(--ink-soft)] italic">
+                                                  No additional team members listed.
+                                                </p>
+                                              ) : (
+                                                <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
+                                                  <table className="w-full text-left text-xs">
+                                                    <thead>
+                                                      <tr className="border-b border-[var(--line)] bg-[var(--bg)]/40 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                        <th className="py-2 px-3">Member</th>
+                                                        <th className="py-2 px-3">Name</th>
+                                                        <th className="py-2 px-3">Email</th>
+                                                        <th className="py-2 px-3">Roll No</th>
+                                                        <th className="py-2 px-3">College</th>
+                                                        <th className="py-2 px-3">Phone</th>
+                                                      </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y divide-[var(--line)]/50">
+                                                      {teamMembers.map((member, mIdx) => {
+                                                        const mName = pickStr(member?.name) || '—';
+                                                        const mEmail = pickStr(member?.email) || '—';
+                                                        const mRoll = pickStr(member?.rollNumber) || '—';
+                                                        const mCollege =
+                                                          pickStr(member?.collegeName, member?.institutionName) || '—';
+                                                        const mPhone = pickStr(member?.phone) || '—';
+                                                        const isMatchedMember = doesMemberMatch(member);
+
+                                                        return (
+                                                          <tr
+                                                            key={`${reg.id}-desktop-member-${mIdx}`}
+                                                            className={
+                                                              isMatchedMember
+                                                                ? 'bg-purple-500/10 dark:bg-purple-500/20'
+                                                                : ''
+                                                            }
+                                                          >
+                                                            <td className="py-2 px-3 font-bold text-[var(--primary)] whitespace-nowrap">
+                                                              Member {mIdx + 1}
+                                                            </td>
+                                                            <td className="py-2 px-3 font-semibold text-[var(--ink)]">
+                                                              {mName}
+                                                            </td>
+                                                            <td className="py-2 px-3 text-[var(--ink-soft)]">
+                                                              {mEmail}
+                                                            </td>
+                                                            <td className="py-2 px-3 font-mono text-[var(--ink)] whitespace-nowrap">
+                                                              {mRoll}
+                                                            </td>
+                                                            <td className="py-2 px-3 text-[var(--ink-soft)]">
+                                                              {mCollege}
+                                                            </td>
+                                                            <td className="py-2 px-3 text-[var(--ink-soft)] whitespace-nowrap">
+                                                              {mPhone}
+                                                            </td>
+                                                          </tr>
+                                                        );
+                                                      })}
+                                                    </tbody>
+                                                  </table>
+                                                </div>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    )}
+                                  </React.Fragment>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                    {/* Attendees Pagination (sticky at bottom on mobile) */}
+                    {totalFilteredPages > 1 && (
+                      <div className="sticky bottom-2 z-10 flex items-center justify-between rounded-2xl border border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md px-3.5 py-2.5 shadow-sm md:static md:rounded-none md:border-0 md:border-t md:bg-transparent md:px-0 md:py-0 md:pt-3 md:shadow-none md:backdrop-blur-none">
+                        <span className="text-xs font-medium text-[var(--ink-soft)]">
+                          Page {attendeePage} of {totalFilteredPages}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={attendeePage <= 1}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              shouldScrollAttendeesOnPageChange.current = true;
+                              setAttendeePage((p) => Math.max(1, p - 1));
+                              setExpandedAttendeeId(null);
+                            }}
+                            aria-label="Previous attendees page"
+                            className="p-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--primary-soft)]/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={attendeePage >= totalFilteredPages}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              shouldScrollAttendeesOnPageChange.current = true;
+                              setAttendeePage((p) => p + 1);
+                              setExpandedAttendeeId(null);
+                            }}
+                            aria-label="Next attendees page"
+                            className="p-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--primary-soft)]/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -1449,8 +1953,8 @@ export function ManagerEventDetailClient({
           title="Cancel Event"
         >
           <div className="space-y-4">
-            <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-start gap-3 text-amber-300 text-xs">
-              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+            <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-start gap-3 text-amber-700 dark:text-amber-300 text-xs">
+              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-amber-500" />
               <span>
                 Are you sure you want to cancel &quot;{event?.title}&quot;? The event status will change to CANCELLED on public listings.
               </span>
@@ -1461,7 +1965,7 @@ export function ManagerEventDetailClient({
                 type="button"
                 disabled={cancelEventMutation.isPending}
                 onClick={() => setIsCancelModalOpen(false)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-xl transition cursor-pointer"
+                className="px-4 py-2 bg-[var(--surface)] border border-[var(--line)] hover:bg-[var(--primary-soft)]/60 text-[var(--ink-soft)] text-xs font-bold rounded-xl transition-colors cursor-pointer"
               >
                 No, Keep Event
               </button>
@@ -1469,7 +1973,7 @@ export function ManagerEventDetailClient({
                 type="button"
                 disabled={cancelEventMutation.isPending}
                 onClick={handleCancelEvent}
-                className="inline-flex items-center gap-2 px-5 py-2 bg-amber-600 hover:bg-amber-500 text-white text-sm font-semibold rounded-xl shadow-md transition disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-10 items-center gap-2 px-5 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {cancelEventMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1488,10 +1992,10 @@ export function ManagerEventDetailClient({
           title="Permanently Delete Event"
         >
           <div className="space-y-4">
-            <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-2xl flex items-start gap-3 text-rose-300 text-xs">
-              <AlertCircle className="w-5 h-5 shrink-0 text-rose-400 mt-0.5" />
+            <div className="p-4 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-2xl flex items-start gap-3 text-rose-700 dark:text-rose-300 text-xs">
+              <AlertCircle className="w-5 h-5 shrink-0 text-rose-500 mt-0.5" />
               <div>
-                <p className="font-bold text-sm text-rose-200 mb-1">
+                <p className="font-bold text-sm text-rose-800 dark:text-rose-200 mb-1">
                   Warning: Permanent Deletion
                 </p>
                 <p>
@@ -1505,7 +2009,7 @@ export function ManagerEventDetailClient({
                 type="button"
                 disabled={deleteEventMutation.isPending}
                 onClick={() => setIsDeleteModalOpen(false)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-xl transition cursor-pointer"
+                className="px-4 py-2 bg-[var(--surface)] border border-[var(--line)] hover:bg-[var(--primary-soft)]/60 text-[var(--ink-soft)] text-xs font-bold rounded-xl transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -1513,7 +2017,7 @@ export function ManagerEventDetailClient({
                 type="button"
                 disabled={deleteEventMutation.isPending}
                 onClick={handleDeleteEvent}
-                className="inline-flex items-center gap-2 px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold rounded-xl shadow-md transition disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-10 items-center gap-2 px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {deleteEventMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1539,13 +2043,13 @@ export function ManagerEventDetailClient({
             <div
               className={`p-4 rounded-2xl flex items-start gap-3 text-xs border ${
                 visibility === 'PUBLIC'
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                  : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300'
               }`}
             >
               <AlertTriangle
                 className={`w-5 h-5 shrink-0 mt-0.5 ${
-                  visibility === 'PUBLIC' ? 'text-emerald-400' : 'text-amber-400'
+                  visibility === 'PUBLIC' ? 'text-emerald-500' : 'text-amber-500'
                 }`}
               />
               <div className="space-y-2">
@@ -1573,7 +2077,7 @@ export function ManagerEventDetailClient({
                 type="button"
                 disabled={updateEventMutation.isPending}
                 onClick={() => setIsVisibilityConfirmOpen(false)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-xl transition cursor-pointer"
+                className="px-4 py-2 bg-[var(--surface)] border border-[var(--line)] hover:bg-[var(--primary-soft)]/60 text-[var(--ink-soft)] text-xs font-bold rounded-xl transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -1581,7 +2085,7 @@ export function ManagerEventDetailClient({
                 type="button"
                 disabled={updateEventMutation.isPending}
                 onClick={doSaveEvent}
-                className={`inline-flex items-center gap-2 px-5 py-2 text-white text-sm font-semibold rounded-xl shadow-md transition disabled:opacity-50 cursor-pointer ${
+                className={`inline-flex min-h-10 items-center gap-2 px-5 py-2 text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer ${
                   visibility === 'PUBLIC'
                     ? 'bg-emerald-600 hover:bg-emerald-500'
                     : 'bg-amber-600 hover:bg-amber-500'
@@ -1599,111 +2103,6 @@ export function ManagerEventDetailClient({
               </button>
             </div>
           </div>
-        </Modal>
-
-        {/* Team Roster Modal */}
-        <Modal
-          isOpen={Boolean(viewingRosterAttendee)}
-          onClose={() => setViewingRosterAttendee(null)}
-          title="Team Registration Details"
-          maxWidth="max-w-lg"
-        >
-          {viewingRosterAttendee && (() => {
-            const formAns = (viewingRosterAttendee.formAnswers || viewingRosterAttendee.customFormAnswers) as Record<string, any> | null;
-            const tName = formAns?.teamName || 'Unnamed Team';
-            const leader = (formAns?.teamLeader || {
-              name: viewingRosterAttendee.participantName || viewingRosterAttendee.user?.name || 'Leader',
-              email: viewingRosterAttendee.participantEmail || viewingRosterAttendee.user?.email || '—',
-              rollNumber: viewingRosterAttendee.participantRollNumber || null,
-            }) as { name?: string; email?: string; rollNumber?: string };
-            const members = (Array.isArray(formAns?.teamMembers) ? formAns.teamMembers : []) as Array<{
-              name: string;
-              email: string;
-              rollNumber?: string;
-            }>;
-
-            return (
-              <div className="space-y-4 text-xs">
-                <div className={`p-3.5 rounded-xl border ${isDark ? 'bg-indigo-500/10 border-indigo-500/20' : 'bg-indigo-50 border-indigo-200'}`}>
-                  <div className="flex items-center gap-2 mb-1">
-                    <Users className="w-4 h-4 text-indigo-400" />
-                    <span className="font-bold text-sm text-indigo-400">{tName}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-400">
-                    Total Team Size: {members.length + 1} members
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <h4 className="font-bold uppercase tracking-wider text-[10px] text-slate-400">Team Leader</h4>
-                  <div className={`p-3 rounded-xl border flex flex-col gap-2 ${isDark ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'}`}>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-bold text-sm">{leader.name || 'Leader'}</p>
-                        <p className="text-slate-400 text-[11px]">{leader.email || '—'}</p>
-                      </div>
-                      {(leader.rollNumber || viewingRosterAttendee.participantRollNumber) && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-white/10 text-slate-300">
-                          {leader.rollNumber || viewingRosterAttendee.participantRollNumber}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-2 text-[10px] text-slate-400 border-t pt-1.5 border-white/5">
-                      {(viewingRosterAttendee.participantPhone || formAns?.phone) && (
-                        <span className="bg-white/5 px-2 py-0.5 rounded">Phone: {viewingRosterAttendee.participantPhone || formAns?.phone}</span>
-                      )}
-                      {(viewingRosterAttendee.participantDepartment || formAns?.department) && (
-                        <span className="bg-white/5 px-2 py-0.5 rounded">Dept: {viewingRosterAttendee.participantDepartment || formAns?.department}</span>
-                      )}
-                      {(viewingRosterAttendee.participantGender || formAns?.gender) && (
-                        <span className="bg-white/5 px-2 py-0.5 rounded">Gender: {viewingRosterAttendee.participantGender || formAns?.gender}</span>
-                      )}
-                      {(viewingRosterAttendee.participantYearOfStudy || formAns?.yearOfStudy) && (
-                        <span className="bg-white/5 px-2 py-0.5 rounded">Year: {viewingRosterAttendee.participantYearOfStudy || formAns?.yearOfStudy}</span>
-                      )}
-                      {(viewingRosterAttendee.participantCollegeName || formAns?.collegeName || formAns?.institutionName) && (
-                        <span className="bg-white/5 px-2 py-0.5 rounded">College: {viewingRosterAttendee.participantCollegeName || formAns?.collegeName || formAns?.institutionName}</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {members.length > 0 && (
-                  <div className="space-y-2">
-                    <h4 className="font-bold uppercase tracking-wider text-[10px] text-slate-400">Teammates ({members.length})</h4>
-                    <div className="space-y-2 max-h-60 overflow-y-auto">
-                      {members.map((m, idx) => (
-                        <div
-                          key={idx}
-                          className={`p-3 rounded-xl border flex items-center justify-between ${isDark ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'}`}
-                        >
-                          <div>
-                            <p className="font-semibold text-xs">{m.name || `Member ${idx + 2}`}</p>
-                            <p className="text-slate-400 text-[11px]">{m.email}</p>
-                          </div>
-                          {m.rollNumber && (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-white/10 text-slate-300">
-                              {m.rollNumber}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex justify-end pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setViewingRosterAttendee(null)}
-                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition cursor-pointer"
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
         </Modal>
       </div>
     </ManagerLayout>

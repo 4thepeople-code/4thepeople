@@ -3,26 +3,27 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
-import { useTheme } from '@/context/ThemeContext';
 import {
   useManagerLoginMutation,
   useManagerForgotPasswordMutation,
   useManagerResetPasswordMutation,
 } from '@/lib/api/auth';
 import type { AuthUser } from '@/types/auth';
-import PublicLayout from '@/components/public/PublicLayout';
 import {
-  ShieldCheck,
-  Shield,
+  AuthShell,
+  AuthAlert,
+  AuthPasswordInput,
+  authInputBaseClass,
+  authInputWithIconClass,
+  authPrimaryButtonClass,
+  authSecondaryButtonClass,
+} from '@/components/auth/AuthShell';
+import {
   Mail,
-  Lock,
-  Eye,
-  EyeOff,
-  AlertCircle,
-  CheckCircle2,
   ArrowRight,
-  RefreshCw,
   KeyRound,
+  Loader2,
+  GraduationCap,
 } from 'lucide-react';
 
 export interface ManagerLoginClientProps {
@@ -32,12 +33,9 @@ export interface ManagerLoginClientProps {
 
 export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClientProps) {
   const { user, login } = useAuth();
-  const { isDark } = useTheme();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -57,9 +55,10 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
   // If already authenticated as College Admin, redirect to College Admin portal
   React.useEffect(() => {
     if (user && user.role === 'COLLEGE_ADMIN') {
-      const adminUrl = typeof window !== 'undefined' && window.location.pathname.startsWith(`/college/${slug}`)
-        ? `/college/${slug}/admin`
-        : '/admin';
+      const adminUrl =
+        typeof window !== 'undefined' && window.location.pathname.startsWith(`/college/${slug}`)
+          ? `/college/${slug}/admin`
+          : '/admin';
       window.location.href = adminUrl;
     }
   }, [user, slug]);
@@ -180,358 +179,251 @@ export function ManagerLoginClient({ slug, initialReturnUrl }: ManagerLoginClien
   };
 
   return (
-    <PublicLayout collegeSlug={slug} collegeName={collegeDisplay}>
-      <div className="min-h-[85vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-md w-full space-y-8 animate-in fade-in duration-300">
-          {/* Header Card */}
-          <div className="text-center space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00F0FF]/10 text-[#00F0FF] border border-[#00F0FF]/20 text-[10px] font-black uppercase tracking-wider">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Manager Workspace</span>
-            </div>
-
-            <h1
-              className={`font-['Syne',sans-serif] text-3xl sm:text-4xl font-black uppercase tracking-tight ${
-                isDark ? 'text-white' : 'text-[#0F172A]'
-              }`}
-            >
-              Manager <span className="text-[#00F0FF]">Login</span>
-            </h1>
-
-            <p className={`text-xs font-medium ${isDark ? 'text-gray-400' : 'text-slate-600'}`}>
-              Sign in to manage clubs, create events, and oversee campus registrations at{' '}
-              <strong className={isDark ? 'text-white' : 'text-slate-900'}>{collegeDisplay}</strong>.
-            </p>
+    <AuthShell
+      sectionIndex="02"
+      sectionLabel="MANAGER PORTAL"
+      collegeDisplay={collegeDisplay}
+      workspaceLabel={slug.toLowerCase()}
+      backHref={`/college/${slug}`}
+      backLabel={`Back to ${collegeDisplay}`}
+      badgeLabel="MANAGER SIGN-IN"
+      heroTitle={
+        <>
+          Lead clubs and{' '}
+          <span className="font-serif italic font-normal text-[#8183ff]">
+            campus events.
+          </span>
+        </>
+      }
+      heroDescription={`Manage club rosters, publish verified campus events, track registrations, and issue digital certificates at ${collegeDisplay}.`}
+      title={
+        <>
+          Manager{' '}
+          <span className="font-serif italic font-normal text-[#4f46e8] dark:text-[#8183ff]">
+            sign in.
+          </span>
+        </>
+      }
+      subtitle={`Sign in to manage clubs and events at ${collegeDisplay}.`}
+      footer={
+        <div className="space-y-4">
+          <div className="relative flex items-center justify-center">
+            <div className="w-full border-t border-[#16181d]/10 dark:border-white/10" />
+            <span className="bg-white dark:bg-[#14171f] px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#4b5060]/70 dark:text-[#a7acbb]/70 whitespace-nowrap">
+              OTHER PORTALS
+            </span>
+            <div className="w-full border-t border-[#16181d]/10 dark:border-white/10" />
           </div>
 
-          {/* Form Box */}
-          <div
-            className={`p-6 sm:p-8 rounded-3xl border shadow-xl backdrop-blur-md transition-all ${
-              isDark ? 'bg-[#12141C] border-white/10' : 'bg-white border-slate-200'
-            }`}
+          <Link
+            href={`/college/${slug}/login`}
+            className="group flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-[#16181d]/12 dark:border-white/12 bg-white dark:bg-[#14171f] hover:border-[#4f46e8]/45 dark:hover:border-[#8183ff]/45 text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7] shadow-xs transition-all"
           >
-            {/* Feedback Notifications */}
-            {errorMsg && (
-              <div className="mb-6 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-start gap-3 animate-in fade-in">
-                <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-                <div className="flex-1 space-y-1">
-                  <p>{errorMsg}</p>
-                </div>
-              </div>
-            )}
+            <GraduationCap className="w-4 h-4 text-[#4b5060] dark:text-[#a7acbb] group-hover:text-[#4f46e8] dark:group-hover:text-[#8183ff] transition-colors" />
+            <span>Student Portal</span>
+          </Link>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        {errorMsg && <AuthAlert variant="error">{errorMsg}</AuthAlert>}
+        {successMsg && <AuthAlert variant="success">{successMsg}</AuthAlert>}
 
-            {successMsg && (
-              <div className="mb-6 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-3 animate-in fade-in">
-                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-                <p>{successMsg}</p>
-              </div>
-            )}
+        {!isForgotPassword ? (
+          /* LOGIN FORM */
+          <form onSubmit={handleLoginSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="email"
+                className="block text-[11px] font-bold uppercase tracking-[0.08em] text-[#4b5060] dark:text-[#a7acbb]"
+              >
+                Email Address
+              </label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="manager@college.ac.in"
+                required
+                autoComplete="email"
+                disabled={managerLoginMutation.isPending}
+                className={`${authInputBaseClass} px-3.5 py-2.5`}
+              />
+            </div>
 
-            {!isForgotPassword ? (
-              /* LOGIN FORM */
-              <form onSubmit={handleLoginSubmit} className="space-y-5">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="email"
-                    className={`block text-xs font-bold uppercase tracking-wider ${
-                      isDark ? 'text-gray-300' : 'text-slate-700'
-                    }`}
-                  >
-                    Manager Email
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input
-                      id="email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="manager@college.ac.in"
-                      required
-                      autoComplete="email"
-                      className={`w-full pl-10 pr-4 py-3 rounded-2xl border text-xs font-medium transition-all focus:outline-hidden focus:border-[#00F0FF] ${
-                        isDark
-                          ? 'bg-[#0B0C10] border-white/10 text-white placeholder-gray-600'
-                          : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400'
-                      }`}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label
-                      htmlFor="password"
-                      className={`block text-xs font-bold uppercase tracking-wider ${
-                        isDark ? 'text-gray-300' : 'text-slate-700'
-                      }`}
-                    >
-                      Password
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsForgotPassword(true);
-                        setErrorMsg('');
-                        setSuccessMsg('');
-                      }}
-                      className="text-[11px] font-bold text-[#00F0FF] hover:underline cursor-pointer"
-                    >
-                      Forgot password?
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input
-                      id="password"
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      required
-                      autoComplete="current-password"
-                      className={`w-full pl-10 pr-12 py-3 rounded-2xl border text-xs font-medium transition-all focus:outline-hidden focus:border-[#00F0FF] ${
-                        isDark
-                          ? 'bg-[#0B0C10] border-white/10 text-white placeholder-gray-600'
-                          : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400'
-                      }`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
-                      aria-label="Toggle password visibility"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
+            <AuthPasswordInput
+              id="password"
+              label="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={managerLoginMutation.isPending}
+              rightLabelAction={
                 <button
-                  type="submit"
-                  disabled={managerLoginMutation.isPending}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-full bg-[#00F0FF] text-black font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-cyan-500/25 hover:bg-cyan-300 transition-all cursor-pointer disabled:opacity-50"
+                  type="button"
+                  onClick={() => {
+                    setIsForgotPassword(true);
+                    setErrorMsg('');
+                    setSuccessMsg('');
+                  }}
+                  className="px-2 py-0.5 rounded-md bg-[#ececfd] dark:bg-[#6366f1]/15 text-[11px] font-semibold text-[#4f46e8] dark:text-[#8183ff] hover:underline cursor-pointer"
                 >
-                  {managerLoginMutation.isPending ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>Authenticating...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Sign In to Manager Portal</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
+                  Forgot password?
                 </button>
-              </form>
-            ) : !otpSent ? (
-              /* FORGOT PASSWORD: STEP 1 (REQUEST OTP) */
-              <form onSubmit={handleSendOtp} className="space-y-5">
-                <div className="space-y-2">
-                  <h3
-                    className={`font-['Syne',sans-serif] text-base font-bold uppercase ${
-                      isDark ? 'text-white' : 'text-[#0F172A]'
-                    }`}
-                  >
-                    Reset Manager Password
-                  </h3>
-                  <p className={`text-xs ${isDark ? 'text-gray-400' : 'text-slate-600'}`}>
-                    Enter your manager email address to receive a 6-digit one-time verification code.
-                  </p>
-                </div>
+              }
+            />
 
-                <div className="space-y-1.5">
-                  <label
-                    className={`block text-xs font-bold uppercase tracking-wider ${
-                      isDark ? 'text-gray-300' : 'text-slate-700'
-                    }`}
-                  >
-                    Manager Email
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="manager@college.ac.in"
-                      required
-                      className={`w-full pl-10 pr-4 py-3 rounded-2xl border text-xs font-medium transition-all focus:outline-hidden focus:border-[#00F0FF] ${
-                        isDark
-                          ? 'bg-[#0B0C10] border-white/10 text-white placeholder-gray-600'
-                          : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400'
-                      }`}
-                    />
-                  </div>
-                </div>
+            <div className="pt-1">
+              <button
+                type="submit"
+                disabled={managerLoginMutation.isPending}
+                className={authPrimaryButtonClass}
+              >
+                {managerLoginMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Signing in...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Sign in</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        ) : !otpSent ? (
+          /* FORGOT PASSWORD: STEP 1 (REQUEST OTP) */
+          <form onSubmit={handleSendOtp} className="space-y-4">
+            <div className="space-y-1">
+              <h2 className="text-base font-bold text-[#16181d] dark:text-[#f2f3f7]">
+                Reset manager password
+              </h2>
+              <p className="text-xs text-[#4b5060] dark:text-[#a7acbb]">
+                Enter your manager email address to receive a 6-digit one-time verification code.
+              </p>
+            </div>
 
-                <div className="flex items-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsForgotPassword(false);
-                      setErrorMsg('');
-                    }}
-                    className={`flex-1 py-3 rounded-full border text-xs font-bold uppercase tracking-wider transition ${
-                      isDark
-                        ? 'border-white/10 text-gray-300 hover:bg-white/5'
-                        : 'border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    Cancel
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={forgotPasswordMutation.isPending}
-                    className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#00F0FF] text-black font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-cyan-500/25 hover:bg-cyan-300 transition disabled:opacity-50"
-                  >
-                    {forgotPasswordMutation.isPending ? (
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <span>Send OTP</span>
-                    )}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              /* FORGOT PASSWORD: STEP 2 (VERIFY OTP & SET PASSWORD) */
-              <form onSubmit={handleResetPassword} className="space-y-5">
-                <div className="space-y-2">
-                  <h3
-                    className={`font-['Syne',sans-serif] text-base font-bold uppercase ${
-                      isDark ? 'text-white' : 'text-[#0F172A]'
-                    }`}
-                  >
-                    Enter Verification Code
-                  </h3>
-                  <p className={`text-xs ${isDark ? 'text-gray-400' : 'text-slate-600'}`}>
-                    Enter the 6-digit code sent to <strong className="text-[#00F0FF]">{email}</strong> and
-                    choose a new password.
-                  </p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    className={`block text-xs font-bold uppercase tracking-wider ${
-                      isDark ? 'text-gray-300' : 'text-slate-700'
-                    }`}
-                  >
-                    6-Digit OTP Code
-                  </label>
-                  <div className="relative">
-                    <KeyRound className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="text"
-                      maxLength={6}
-                      value={otp}
-                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                      placeholder="123456"
-                      required
-                      className={`w-full pl-10 pr-4 py-3 rounded-2xl border text-xs font-mono tracking-widest text-center font-bold focus:outline-hidden focus:border-[#00F0FF] ${
-                        isDark
-                          ? 'bg-[#0B0C10] border-white/10 text-white'
-                          : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    className={`block text-xs font-bold uppercase tracking-wider ${
-                      isDark ? 'text-gray-300' : 'text-slate-700'
-                    }`}
-                  >
-                    New Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input
-                      type={showNewPassword ? 'text' : 'password'}
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Minimum 6 characters"
-                      required
-                      className={`w-full pl-10 pr-12 py-3 rounded-2xl border text-xs font-medium focus:outline-hidden focus:border-[#00F0FF] ${
-                        isDark
-                          ? 'bg-[#0B0C10] border-white/10 text-white'
-                          : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowNewPassword(!showNewPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
-                    >
-                      {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOtpSent(false);
-                      setIsForgotPassword(false);
-                    }}
-                    className={`flex-1 py-3 rounded-full border text-xs font-bold uppercase tracking-wider transition ${
-                      isDark
-                        ? 'border-white/10 text-gray-300 hover:bg-white/5'
-                        : 'border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    Back to Login
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={resetPasswordMutation.isPending}
-                    className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#00F0FF] text-black font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-cyan-500/25 hover:bg-cyan-300 transition disabled:opacity-50"
-                  >
-                    {resetPasswordMutation.isPending ? (
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <span>Save Password</span>
-                    )}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* Quick Links */}
-            <div
-              className={`mt-6 pt-6 border-t space-y-3 text-xs ${
-                isDark ? 'border-white/10 text-gray-400' : 'border-slate-200 text-slate-600'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span>Are you an enrolled student?</span>
-                <Link
-                  href={`/college/${slug}/login`}
-                  className="font-bold text-[#00F0FF] hover:underline"
-                >
-                  Student Login
-                </Link>
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                <span>College Administrator?</span>
-                <Link
-                  href={`/college/${slug}/login/admin`}
-                  className="font-semibold text-[#B08D57] hover:underline inline-flex items-center gap-1"
-                >
-                  <Shield className="w-3.5 h-3.5 text-[#B08D57]" />
-                  <span>Admin Portal</span>
-                </Link>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="resetEmail"
+                className="block text-[11px] font-bold uppercase tracking-[0.08em] text-[#4b5060] dark:text-[#a7acbb]"
+              >
+                Manager Email
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4b5060]/70 dark:text-[#a7acbb]/70 pointer-events-none" />
+                <input
+                  id="resetEmail"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="manager@college.ac.in"
+                  required
+                  className={authInputWithIconClass}
+                />
               </div>
             </div>
-          </div>
-        </div>
+
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsForgotPassword(false);
+                  setErrorMsg('');
+                }}
+                className={`flex-1 ${authSecondaryButtonClass}`}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                disabled={forgotPasswordMutation.isPending}
+                className={`flex-1 ${authPrimaryButtonClass}`}
+              >
+                {forgotPasswordMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <span>Send OTP</span>
+                )}
+              </button>
+            </div>
+          </form>
+        ) : (
+          /* FORGOT PASSWORD: STEP 2 (VERIFY OTP & SET PASSWORD) */
+          <form onSubmit={handleResetPassword} className="space-y-4">
+            <div className="space-y-1">
+              <h2 className="text-base font-bold text-[#16181d] dark:text-[#f2f3f7]">
+                Enter verification code
+              </h2>
+              <p className="text-xs text-[#4b5060] dark:text-[#a7acbb]">
+                Enter the 6-digit code sent to <strong className="text-[#16181d] dark:text-white">{email}</strong> and
+                choose a new password.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="otp"
+                className="block text-[11px] font-bold uppercase tracking-[0.08em] text-[#4b5060] dark:text-[#a7acbb]"
+              >
+                6-Digit OTP Code
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4b5060]/70 dark:text-[#a7acbb]/70 pointer-events-none" />
+                <input
+                  id="otp"
+                  type="text"
+                  maxLength={6}
+                  inputMode="numeric"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                  placeholder="123456"
+                  required
+                  className={`${authInputWithIconClass} font-mono text-base tracking-[0.3em] text-center font-bold text-[#4f46e8] dark:text-[#8183ff]`}
+                />
+              </div>
+            </div>
+
+            <AuthPasswordInput
+              id="newPassword"
+              label="New Password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Minimum 6 characters"
+              autoComplete="new-password"
+            />
+
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setOtpSent(false);
+                  setIsForgotPassword(false);
+                }}
+                className={`flex-1 ${authSecondaryButtonClass}`}
+              >
+                Back to Login
+              </button>
+
+              <button
+                type="submit"
+                disabled={resetPasswordMutation.isPending}
+                className={`flex-1 ${authPrimaryButtonClass}`}
+              >
+                {resetPasswordMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <span>Save Password</span>
+                )}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
-    </PublicLayout>
+    </AuthShell>
   );
 }
 

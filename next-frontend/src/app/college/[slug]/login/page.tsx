@@ -35,7 +35,6 @@ export default async function LoginPage({ params, searchParams }: LoginPageProps
       initialReturnUrl={resolvedSearchParams.returnUrl}
       activated={resolvedSearchParams.activated === 'true'}
       initialRollNumber={resolvedSearchParams.rollNumber}
-      initialType={resolvedSearchParams.type === 'external' ? 'external' : 'registered'}
     />
   );
 }
