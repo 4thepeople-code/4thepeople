@@ -18,7 +18,8 @@ export function PublicFooter({ collegeSlug, collegeName, collegeLogo }: PublicFo
   const { isDark } = useTheme();
   const pathname = usePathname();
 
-  const isRootLanding = !collegeSlug;
+  const isLbrce = collegeSlug?.toLowerCase() === 'lbrce';
+  const logoUrl = collegeLogo || (isLbrce ? LBRCE_LOGO_URL : undefined);
 
   const getPath = (subPath: string) => {
     if (collegeSlug && pathname.startsWith(`/college/${collegeSlug}`)) {
@@ -201,19 +202,11 @@ export function PublicFooter({ collegeSlug, collegeName, collegeLogo }: PublicFo
                   Home
                 </Link>
               </li>
-              {isRootLanding ? (
-                <li>
-                  <a href="#campuses" className="hover:text-[#00F0FF] transition-colors">
-                    Partner Campuses
-                  </a>
-                </li>
-              ) : (
-                <li>
-                  <Link href={clubsHref} className="hover:text-[#00F0FF] transition-colors">
-                    Clubs Directory
-                  </Link>
-                </li>
-              )}
+              <li>
+                <Link href={clubsHref} className="hover:text-[#00F0FF] transition-colors">
+                  Clubs Directory
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -224,19 +217,13 @@ export function PublicFooter({ collegeSlug, collegeName, collegeLogo }: PublicFo
                 isDark ? 'text-white' : 'text-[#0F172A]'
               }`}
             >
-              {isRootLanding ? 'Campus Portals' : 'Manager Access'}
+              Manager Access
             </h4>
             <ul className="space-y-2 text-xs font-semibold">
               <li>
-                {isRootLanding ? (
-                  <a href="#campuses" className="hover:text-[#00F0FF] transition-colors">
-                    Select Campus to Sign In
-                  </a>
-                ) : (
-                  <Link href={loginHref} className="hover:text-[#00F0FF] transition-colors">
-                    Manager Portal Login
-                  </Link>
-                )}
+                <Link href={loginHref} className="hover:text-[#00F0FF] transition-colors">
+                  Manager Portal Login
+                </Link>
               </li>
             </ul>
           </div>

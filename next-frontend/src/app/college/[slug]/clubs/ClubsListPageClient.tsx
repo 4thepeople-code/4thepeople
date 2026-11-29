@@ -194,92 +194,22 @@ export function ClubsListPageClient({ slug }: ClubsListPageClientProps) {
             </div>
           )}
 
-        {/* Clubs Grid */}
-        {!isLoading && !isError && filteredClubs.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-            {filteredClubs.map((club) => (
-              <div
-                key={club.id}
-                onClick={() => router.push(`/college/${slug}/clubs/${club.id}`)}
-                className={`group relative rounded-3xl overflow-hidden border transition-all duration-500 flex flex-col justify-between cursor-pointer ${
-                  isDark
-                    ? 'bg-[#12141C] border-white/10 hover:border-cyan-500/40 hover:shadow-2xl hover:shadow-cyan-500/10'
-                    : 'bg-white border-slate-200 hover:border-cyan-500/50 shadow-sm hover:shadow-xl'
-                }`}
-              >
-                <div className="relative h-32 w-full overflow-hidden bg-gray-900">
-                  <img
-                    src={getClubCoverImage(club)}
-                    alt={club.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+          {/* Clubs Grid */}
+          {!isLoading && !isError && filteredClubs.length > 0 && (
+            <>
+              <div className="flex justify-start lg:justify-end">
+                <span className="rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] shadow-brutal-xs">
+                  {filteredClubs.length} {filteredClubs.length === 1 ? 'club' : 'clubs'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredClubs.map((club) => (
+                  <CollegeClubCard
+                    key={club.id}
+                    club={club}
+                    href={`/college/${slug}/clubs/${club.id}`}
                   />
-                  <div
-                    className={`absolute inset-0 ${
-                      isDark
-                        ? 'bg-gradient-to-t from-[#12141C] via-transparent to-transparent'
-                        : 'bg-gradient-to-t from-black/50 via-transparent to-transparent'
-                    }`}
-                  />
-
-                  <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 max-w-[85%]">
-                    <span className="px-2.5 py-0.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[10px] font-extrabold uppercase tracking-widest text-[#00F0FF]">
-                      {club.category || 'CAMPUS CLUB'}
-                    </span>
-                    {Array.isArray(club.departments) &&
-                      club.departments.map((dept) => (
-                        <span
-                          key={dept.id || dept.shortCode || dept.code || dept.name}
-                          className="px-2 py-0.5 rounded-full bg-cyan-500/20 backdrop-blur-md border border-cyan-400/30 text-[10px] font-bold uppercase tracking-wider text-cyan-200"
-                          title={dept.name}
-                        >
-                          {dept.shortCode || dept.code || dept.name}
-                        </span>
-                      ))}
-                  </div>
-                </div>
-
-                <div className="p-6 flex-1 flex flex-col justify-between">
-                  <div>
-                    <h3
-                      className={`font-['Syne',sans-serif] text-2xl font-extrabold tracking-tight uppercase group-hover:text-[#00F0FF] transition-colors mb-3 ${
-                        isDark ? 'text-white' : 'text-[#0F172A]'
-                      }`}
-                    >
-                      {club.name}
-                    </h3>
-                    <p
-                      className={`text-xs leading-relaxed line-clamp-3 mb-6 ${
-                        isDark ? 'text-gray-300' : 'text-slate-600'
-                      }`}
-                    >
-                      {club.description || 'Student organization promoting learning, technical skills, and collaboration.'}
-                    </p>
-                  </div>
-
-                  <div
-                    className={`pt-4 border-t flex items-center justify-between ${
-                      isDark ? 'border-white/5' : 'border-slate-100'
-                    }`}
-                  >
-                    <span
-                      className={`text-xs font-semibold flex items-center gap-1.5 ${
-                        isDark ? 'text-gray-400' : 'text-slate-500'
-                      }`}
-                    >
-                      <Users className="w-3.5 h-3.5 text-cyan-500" />
-                      <span>
-                        {(club._count?.members ?? club.membersCount ?? club.memberCount ?? 0) === 1
-                          ? '1 Member'
-                          : `${club._count?.members ?? club.membersCount ?? club.memberCount ?? 0} Members`}
-                      </span>
-                    </span>
-
-                    <span className="inline-flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider text-[#00F0FF] group-hover:translate-x-1 transition-transform">
-                      <span>Explore</span>
-                      <ArrowUpRight className="w-4 h-4 text-[#00F0FF]" />
-                    </span>
-                  </div>
-                </div>
+                ))}
               </div>
             </>
           )}
