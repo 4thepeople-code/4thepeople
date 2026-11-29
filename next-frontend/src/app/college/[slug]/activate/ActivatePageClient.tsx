@@ -9,8 +9,6 @@ import {
 } from '@/lib/api/auth';
 import { useDepartments } from '@/lib/api/departments';
 import PublicLayout from '@/components/public/PublicLayout';
-import BrandLogo from '@/components/landing/BrandLogo';
-import { LBRCE_LOGO_URL } from '@/components/public/PublicNavbar';
 import {
   KeyRound,
   User,
@@ -202,29 +200,10 @@ export function ActivatePageClient({ slug, initialRollNumber = '' }: ActivatePag
   };
 
   return (
-    <PublicLayout collegeSlug={slug} collegeName={collegeDisplay}>
+    <PublicLayout collegeSlug={slug} collegeName={collegeDisplay} hideFooter={true}>
       <div className="college-scope student-scope min-h-[calc(100vh-140px)] bg-[var(--surface-page)] text-[var(--text-primary)] flex items-center justify-center py-6 sm:py-10 px-3 sm:px-6 lg:px-8">
         <div className="w-full max-w-xl space-y-4 sm:space-y-6">
-          {/* Top Brand Pill Header */}
           <div className="flex flex-col items-center justify-center gap-3">
-            <div className="inline-flex items-center gap-3 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-2 shadow-brutal-xs">
-              <BrandLogo size="md" variant="dark" />
-              <span className="h-9 w-px bg-[var(--border-strong)] opacity-70" />
-              <div className="flex flex-col items-center justify-center shrink-0">
-                <img
-                  src={LBRCE_LOGO_URL}
-                  alt={`${collegeDisplay} Logo`}
-                  className="h-10 w-10 rounded-full object-contain bg-white border border-[var(--border-strong)] p-0.5 shadow-xs"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLElement).style.display = 'none';
-                  }}
-                />
-                <span className="font-display text-[10px] font-black uppercase tracking-wider text-[var(--accent-strong)] mt-0.5 text-center leading-none">
-                  {collegeDisplay}
-                </span>
-              </div>
-            </div>
-
             {/* Stepper Progress Pills */}
             <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] shadow-brutal-xs w-full max-w-sm mx-auto">
               <div

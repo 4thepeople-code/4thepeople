@@ -10,7 +10,6 @@ import {
   useInitialPlatformSetupMutation,
 } from '@/lib/api/auth';
 import QRCodeDisplay from '@/components/platform/QRCodeDisplay';
-import BrandLogo from '@/components/landing/BrandLogo';
 import {
   Shield,
   ShieldCheck,
@@ -271,19 +270,7 @@ export function PlatformAdminLoginClient() {
   return (
     <div className="college-scope min-h-screen bg-[var(--surface-page)] text-[var(--text-primary)] flex items-center justify-center py-6 sm:py-12 px-3 sm:px-6 lg:px-8">
       <div className="w-full max-w-lg space-y-4 sm:space-y-6">
-        {/* Top Master Brand Pill */}
         <div className="flex flex-col items-center justify-center gap-3">
-          <div className="inline-flex items-center gap-3 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-2 shadow-brutal-xs">
-            <BrandLogo size="md" variant="dark" />
-            <span className="h-9 w-px bg-[var(--border-strong)] opacity-70" />
-            <div className="flex items-center gap-1.5 text-[var(--accent-strong)]">
-              <Shield className="w-5 h-5" />
-              <span className="font-display text-[10px] font-black uppercase tracking-wider text-[var(--accent-strong)] text-center leading-none">
-                SUPER ADMIN
-              </span>
-            </div>
-          </div>
-
           {/* Retro Badge & Heading */}
           <div className="text-center space-y-2 pt-1">
             <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-strong)] shadow-brutal-xs">

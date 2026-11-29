@@ -10,9 +10,16 @@ export interface PublicLayoutProps {
   collegeSlug?: string;
   collegeName?: string;
   collegeLogo?: string;
+  hideFooter?: boolean;
 }
 
-export function PublicLayout({ children, collegeSlug, collegeName, collegeLogo }: PublicLayoutProps) {
+export function PublicLayout({
+  children,
+  collegeSlug,
+  collegeName,
+  collegeLogo,
+  hideFooter = false,
+}: PublicLayoutProps) {
   const { isDark } = useTheme();
 
   return (
@@ -26,8 +33,10 @@ export function PublicLayout({ children, collegeSlug, collegeName, collegeLogo }
       }`}
     >
       <PublicNavbar collegeSlug={collegeSlug} collegeName={collegeName} collegeLogo={collegeLogo} />
-      <main className="flex-1 w-full pt-24 sm:pt-28">{children}</main>
-      <PublicFooter collegeSlug={collegeSlug} collegeName={collegeName} collegeLogo={collegeLogo} />
+      <main className="flex-1 w-full pt-24 sm:pt-28 flex flex-col">{children}</main>
+      {!hideFooter && (
+        <PublicFooter collegeSlug={collegeSlug} collegeName={collegeName} collegeLogo={collegeLogo} />
+      )}
     </div>
   );
 }
