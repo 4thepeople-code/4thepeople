@@ -129,38 +129,56 @@ export function DeleteOtpModal({
     }
   };
 
+  // Prevent background scrolling while modal is open
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-sans">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 font-sans">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-[#1C1B1F]/50 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-[#1C1B1F]/60 backdrop-blur-xs transition-opacity"
         onClick={isDeleting || isRequestingCode ? undefined : onClose}
       />
 
-      {/* Modal Dialog */}
-      <div className="relative w-full max-w-md max-h-[92vh] flex flex-col bg-white dark:bg-[#1C1B1F] border border-[#E7E5E4] dark:border-[#2D2C30] rounded-lg shadow-lg overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-150">
-        <div className="p-6 overflow-y-auto flex-1">
+      {/* Modal Dialog - Mobile Bottom Sheet to Desktop Modal */}
+      <div className="relative w-full max-w-md max-h-[90dvh] sm:max-h-[92vh] flex flex-col bg-white dark:bg-[#1C1B1F] border border-[#E7E5E4] dark:border-[#2D2C30] rounded-t-2xl sm:rounded-lg shadow-2xl overflow-hidden z-10 animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+        {/* Mobile Pull Bar */}
+        <div className="sm:hidden pt-2.5 pb-0.5 flex justify-center shrink-0">
+          <span className="w-10 h-1 rounded-full bg-[#D8D7DC] dark:bg-[#4B4950]" />
+        </div>
+
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0">
           {/* Header */}
           <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-[#FDF2F2] dark:bg-rose-950/40 border border-[#F3CECE] dark:border-rose-900/60 text-[#8B3A3A] dark:text-rose-400 rounded">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="p-2 bg-[#FDF2F2] dark:bg-rose-950/40 border border-[#F3CECE] dark:border-rose-900/60 text-[#8B3A3A] dark:text-rose-400 rounded-lg shrink-0">
                 <AlertTriangle className="w-4 h-4 stroke-[1.75]" />
               </div>
-              <div>
-                <h3 className="text-base font-semibold text-[#1C1B1F] dark:text-[#F5F3EF] font-serif">{title}</h3>
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-semibold text-[#1C1B1F] dark:text-[#F5F3EF] font-serif truncate">{title}</h3>
                 {itemName && (
-                  <p className="text-xs text-[#6B6966] dark:text-[#A8A5A0] truncate max-w-xs">{itemName}</p>
+                  <p className="text-[11px] sm:text-xs text-[#6B6966] dark:text-[#A8A5A0] truncate max-w-xs">{itemName}</p>
                 )}
               </div>
             </div>
             <button
               onClick={onClose}
               disabled={isDeleting || isRequestingCode}
-              className="text-[#8E8B85] hover:text-[#1C1B1F] dark:hover:text-[#F5F3EF] transition-colors cursor-pointer"
+              aria-label="Close"
+              className="p-1 text-[#8E8B85] hover:text-[#1C1B1F] dark:hover:text-[#F5F3EF] transition-colors cursor-pointer shrink-0"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5 sm:w-4 sm:h-4" />
             </button>
           </div>
 

@@ -218,10 +218,22 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
     );
   }
 
+  // Prevent background scrolling when mobile navigation drawer is open
+  React.useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileMenuOpen]);
+
   const renderNavLinks = (onItemClick?: () => void) => (
-    <nav aria-label="Main navigation" className="flex-1 space-y-6 px-3 pt-7 pb-6">
+    <nav aria-label="Main navigation" className="flex-1 min-h-0 overflow-y-auto space-y-3 px-3 py-3">
       <div>
-        <p className="px-3 pb-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ink-soft)]">
+        <p className="px-3 pb-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ink-soft)]">
           Main
         </p>
         <ul className="space-y-1">
@@ -238,13 +250,13 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
                   href={item.href}
                   onClick={onItemClick}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
+                  className={`flex min-h-10 sm:min-h-11 items-center gap-3 rounded-xl px-3 text-xs sm:text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
                     isActive
                       ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold'
                       : 'text-[var(--ink-soft)] hover:bg-[var(--primary-soft)]/60 hover:text-[var(--ink)]'
                   }`}
                 >
-                  <Icon className="h-4.5 w-4.5 shrink-0" />
+                  <Icon className="h-4 w-4 sm:h-4.5 sm:w-4.5 shrink-0" />
                   <span>{item.label}</span>
                 </Link>
               </li>
@@ -254,7 +266,7 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
       </div>
 
       <div>
-        <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ink-soft)]">
+        <p className="px-3 pb-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ink-soft)]">
           Account
         </p>
         <ul className="space-y-1">
@@ -268,13 +280,13 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
                   href={item.href}
                   onClick={onItemClick}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
+                  className={`flex min-h-10 sm:min-h-11 items-center gap-3 rounded-xl px-3 text-xs sm:text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
                     isActive
                       ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold'
                       : 'text-[var(--ink-soft)] hover:bg-[var(--primary-soft)]/60 hover:text-[var(--ink)]'
                   }`}
                 >
-                  <Icon className="h-4.5 w-4.5 shrink-0" />
+                  <Icon className="h-4 w-4 sm:h-4.5 sm:w-4.5 shrink-0" />
                   <span>{item.label}</span>
                 </Link>
               </li>
@@ -288,57 +300,56 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
   const isLbrce = slug?.toLowerCase() === 'lbrce';
   const collegeLogoUrl = isLbrce ? LBRCE_LOGO_URL : undefined;
 
-  const renderSidebarBrand = () => (
-    <div className="border-b border-[var(--line)] px-5 py-5 pb-6">
-      <Link href={dashboardHref} className="group flex items-center gap-3 min-w-0">
-        <BrandLogo size="md" />
+  const renderSidebarBrand = (isMobile = false) => (
+    <div className={`px-4 py-3 sm:py-3.5 ${isMobile ? '' : 'border-b border-[var(--line)]'}`}>
+      <Link href={dashboardHref} className="group flex items-center gap-2.5 min-w-0">
+        <BrandLogo size="sm" />
         <span
           aria-hidden="true"
-          className="h-9 w-px bg-[var(--line)] inline-block self-center opacity-70"
+          className="h-6 w-px bg-[var(--line)] inline-block self-center opacity-70"
         />
-        <div className="flex flex-col items-center justify-center shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
           {collegeLogoUrl ? (
             <img
               src={collegeLogoUrl}
               alt={`${slug.toUpperCase()} Logo`}
-              className="h-10 w-10 rounded-full object-contain border border-[var(--line)] bg-white p-0.5 shadow-xs shrink-0 group-hover:scale-105 transition-transform"
+              className="h-7 w-7 rounded-full object-contain border border-[var(--line)] bg-white p-0.5 shadow-xs shrink-0 group-hover:scale-105 transition-transform"
               onError={(e) => {
                 (e.currentTarget as HTMLElement).style.display = 'none';
               }}
             />
           ) : (
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[var(--primary)] font-display text-xs font-bold text-[var(--on-primary)]">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-[var(--primary)] font-display text-[11px] font-bold text-[var(--on-primary)]">
               {slug ? slug.charAt(0).toUpperCase() : '4'}
             </span>
           )}
-          <span className="font-display text-[10px] font-black uppercase tracking-wider text-[var(--ink-soft)] mt-0.5 text-center leading-none group-hover:text-[var(--primary)] transition-colors">
-            {slug ? slug.toUpperCase() : 'CAMPUS'}
-          </span>
+          <div className="min-w-0">
+            <span className="font-display text-[11px] font-bold uppercase tracking-wider text-[var(--ink)] block truncate">
+              {slug ? slug.toUpperCase() : 'CAMPUS'}
+            </span>
+            <span className="text-[9px] font-medium uppercase tracking-wider text-[var(--ink-soft)] block truncate">
+              Manager
+            </span>
+          </div>
         </div>
       </Link>
-      <div className="mt-2.5 flex items-center gap-1.5 px-1">
-        <span className="h-1.5 w-1.5 rounded-full bg-[var(--primary)]" />
-        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
-          Event Manager Workspace
-        </p>
-      </div>
     </div>
   );
 
   const renderSidebarFooter = () => (
-    <div className="border-t border-[var(--line)] px-3 py-4 space-y-2">
+    <div className="border-t border-[var(--line)] p-3 space-y-2 bg-[var(--surface)]">
       {user && (
-        <div className="px-3 pb-1 text-xs text-[var(--ink-soft)]">
+        <div className="px-2 pb-0.5 text-xs text-[var(--ink-soft)]">
           <span className="sr-only">Signed in as: </span>
-          <span className="font-semibold text-[var(--ink)] truncate block">
+          <span className="font-semibold text-[var(--ink)] truncate block text-xs">
             {user.name || user.email}
           </span>
         </div>
       )}
-      <div className="flex items-center justify-between gap-2 px-1">
+      <div className="flex items-center justify-between gap-2">
         <Link
           href={publicHref}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--primary)]/25 bg-[var(--primary-soft)] px-3 text-xs font-bold text-[var(--primary)] shadow-xs hover:bg-[var(--primary)] hover:text-[var(--on-primary)] transition-all"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--primary)]/25 bg-[var(--primary-soft)] px-2.5 text-xs font-bold text-[var(--primary)] shadow-xs hover:bg-[var(--primary)] hover:text-[var(--on-primary)] transition-all"
           title="Public Campus Directory"
         >
           <ExternalLink className="h-3.5 w-3.5" />
@@ -347,10 +358,10 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
         <button
           type="button"
           onClick={handleLogout}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary-soft)] transition-colors"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-colors cursor-pointer"
         >
           <LogOut className="h-3.5 w-3.5" />
-          <span>Log out</span>
+          <span>Log Out</span>
         </button>
       </div>
     </div>
@@ -437,6 +448,17 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
                 >
                   {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
                 </button>
+
+                {/* Quick Top Bar Logout for Instant Mobile Access */}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="grid h-9 w-9 sm:h-10 sm:w-10 shrink-0 place-items-center rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                  title="Sign Out"
+                  aria-label="Sign Out"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
               </div>
             </div>
           </header>
@@ -448,14 +470,14 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
         </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Drawer (Mobile Navigation Modal) */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 md:hidden" role="presentation">
           <button
             type="button"
             aria-label="Close drawer"
             onClick={() => setMobileMenuOpen(false)}
-            className="absolute inset-0 h-full w-full cursor-default bg-black/40 focus-visible:outline-hidden"
+            className="absolute inset-0 h-full w-full cursor-default bg-black/60 backdrop-blur-xs transition-opacity"
           />
           <div
             id="dashboard-drawer"
@@ -463,21 +485,23 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
             aria-modal="true"
             aria-label="Navigation drawer"
             tabIndex={-1}
-            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-[var(--line)] bg-[var(--surface)] shadow-xl outline-hidden"
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] h-[100dvh] max-h-[100dvh] flex-col justify-between border-r border-[var(--line)] bg-[var(--surface)] shadow-2xl outline-hidden animate-in slide-in-from-left duration-200"
           >
-            <div className="flex items-start justify-between">
-              {renderSidebarBrand()}
+            <div className="flex items-center justify-between border-b border-[var(--line)] pr-2 shrink-0">
+              <div className="flex-1 min-w-0">
+                {renderSidebarBrand(true)}
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close menu"
-                className="m-2 grid h-11 w-11 place-items-center rounded-xl text-[var(--ink-soft)] hover:bg-[var(--primary-soft)]/60 transition-colors"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[var(--ink-soft)] hover:bg-[var(--primary-soft)]/60 transition-colors"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
             {renderNavLinks(() => setMobileMenuOpen(false))}
-            <div className="mt-auto">{renderSidebarFooter()}</div>
+            <div className="shrink-0">{renderSidebarFooter()}</div>
           </div>
         </div>
       )}

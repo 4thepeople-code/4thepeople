@@ -1,9 +1,10 @@
 'use client';
 
 import React from 'react';
-import { Menu, Sun, Moon } from 'lucide-react';
+import { Menu, Sun, Moon, LogOut } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useTheme } from '@/context/ThemeContext';
+import { useAuth } from '@/context/AuthContext';
 
 export interface AdminHeaderProps {
   onMenuClick: () => void;
@@ -12,6 +13,7 @@ export interface AdminHeaderProps {
 export function AdminHeader({ onMenuClick }: AdminHeaderProps) {
   const pathname = usePathname();
   const { isDark, toggleTheme } = useTheme();
+  const { logout } = useAuth();
 
   const getBreadcrumbs = () => {
     if (pathname.endsWith('/admin')) return 'Dashboard';
@@ -59,24 +61,41 @@ export function AdminHeader({ onMenuClick }: AdminHeaderProps) {
         </div>
       </div>
 
-      {/* Theme Toggle Button */}
-      <button
-        onClick={toggleTheme}
-        className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-          isDark
-            ? 'bg-slate-800/80 border-slate-700 text-amber-400 hover:bg-slate-700'
-            : 'bg-white border-[#E7E5E4] text-slate-700 hover:bg-[#F2F0EC]'
-        }`}
-        title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-        aria-label="Toggle theme mode"
-      >
-        {isDark ? (
-          <Sun className="w-4 h-4 text-amber-400" />
-        ) : (
-          <Moon className="w-4 h-4 text-slate-600" />
-        )}
-        <span className="hidden sm:inline">{isDark ? 'Light Mode' : 'Dark Mode'}</span>
-      </button>
+      <div className="flex items-center gap-2">
+        {/* Theme Toggle Button */}
+        <button
+          onClick={toggleTheme}
+          className={`p-2 sm:px-3 sm:py-1.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            isDark
+              ? 'bg-slate-800/80 border-slate-700 text-amber-400 hover:bg-slate-700'
+              : 'bg-white border-[#E7E5E4] text-slate-700 hover:bg-[#F2F0EC]'
+          }`}
+          title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          aria-label="Toggle theme mode"
+        >
+          {isDark ? (
+            <Sun className="w-4 h-4 text-amber-400" />
+          ) : (
+            <Moon className="w-4 h-4 text-slate-600" />
+          )}
+          <span className="hidden sm:inline">{isDark ? 'Light' : 'Dark'}</span>
+        </button>
+
+        {/* Quick Header Logout Button */}
+        <button
+          onClick={() => void logout()}
+          className={`p-2 sm:px-3 sm:py-1.5 rounded-xl border text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
+            isDark
+              ? 'bg-rose-950/30 border-rose-900/50 text-rose-300 hover:bg-rose-900/40'
+              : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'
+          }`}
+          title="Log Out"
+          aria-label="Log Out"
+        >
+          <LogOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+          <span className="hidden sm:inline">Logout</span>
+        </button>
+      </div>
     </header>
   );
 }
