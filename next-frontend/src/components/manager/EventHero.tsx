@@ -65,32 +65,32 @@ export function EventHero({ event, children, className = '' }: EventHeroProps) {
         )}
 
         {/* Dark Gradient Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 to-black/30 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/65 to-black/55 pointer-events-none" />
 
         {/* Top Badges */}
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-[var(--primary)] text-white font-bold text-[10px] uppercase tracking-wider shadow-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-3 py-1 rounded-full bg-[var(--primary)] text-white font-bold text-[10px] uppercase tracking-wider border border-white/25 shadow-md">
               {category}
             </span>
             <span
-              className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+              className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border shadow-md backdrop-blur-md ${
                 status === 'CANCELLED'
-                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                  ? 'bg-rose-600/95 text-white border-rose-400/70'
                   : status === 'COMPLETED'
-                    ? 'bg-white/10 text-slate-300 border-white/20'
-                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                    ? 'bg-slate-900/90 text-white border-white/35'
+                    : 'bg-emerald-600/95 text-white border-emerald-400/70'
               }`}
             >
               {status}
             </span>
             {event.visibility === 'PUBLIC' ? (
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border bg-emerald-600/95 text-white border-emerald-400/70 shadow-md backdrop-blur-md">
                 <Globe className="w-3 h-3" />
                 <span>Public Event</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border bg-white/10 text-slate-300 border-white/20">
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border bg-slate-900/90 text-white border-white/35 shadow-md backdrop-blur-md">
                 <Building2 className="w-3 h-3" />
                 <span>College Only</span>
               </span>

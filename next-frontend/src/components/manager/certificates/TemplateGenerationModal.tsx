@@ -9,7 +9,6 @@ import {
   usePredefinedTemplatesQuery,
 } from '@/lib/api/manager';
 import {
-  Sparkles,
   Upload,
   CheckCircle2,
   AlertCircle,
@@ -343,7 +342,6 @@ export function TemplateGenerationModal({
                     : 'bg-[#FAF9F7] dark:bg-[#1A1D24] text-[#6B6966] hover:text-[#1C1B1F] border border-transparent'
                 }`}
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#B08D57]" />
                 <span>Option A: Professionally Predefined Templates</span>
               </button>
               <button

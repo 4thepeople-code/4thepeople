@@ -69,7 +69,7 @@ export function CollegeHero({
       />
 
       <div className="relative mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:px-8 lg:pb-24 lg:pt-16">
-        <div className="flex flex-col gap-12 min-[900px]:grid min-[900px]:grid-cols-[1.4fr_1fr] min-[900px]:items-end min-[900px]:gap-16">
+        <div className="flex flex-col gap-12 min-[900px]:grid min-[900px]:grid-cols-[1.4fr_1fr] min-[900px]:items-start min-[900px]:gap-16">
           {/* Left Column: Heading, Hero Info, Search & Filters */}
           <div className="max-w-4xl">
             {/* Season Pill */}
@@ -84,18 +84,11 @@ export function CollegeHero({
                   Next up · {formatHeroDate(heroEvent.startAt || heroEvent.startDate || heroEvent.date)}
                 </p>
 
-                <h1
-                  onClick={() => onOpenModal?.(heroEvent)}
-                  className="font-campus mt-4 text-[40px] uppercase leading-[0.95] tracking-tight text-[var(--text-primary)] sm:text-[64px] lg:text-[88px] cursor-pointer hover:text-[var(--accent-strong)] transition-colors"
-                >
-                  {heroEvent.title.toUpperCase()}
-                </h1>
-
-                {heroEvent.description && (
-                  <p className="mt-6 max-w-xl text-lg leading-snug text-[var(--text-secondary)]">
-                    {heroEvent.description}
-                  </p>
-                )}
+                <Link href={`/college/${slug}/events/${heroEvent.id}`} className="block">
+                  <h1 className="font-campus mt-4 text-[34px] uppercase leading-[0.95] tracking-tight text-[var(--text-primary)] sm:text-[52px] lg:text-[68px] cursor-pointer hover:text-[var(--accent-strong)] transition-colors">
+                    {heroEvent.title.toUpperCase()}
+                  </h1>
+                </Link>
 
                 <div className="mt-7 flex flex-wrap items-center gap-3">
                   <span className="rounded-full bg-[var(--surface-inverse)] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[var(--text-inverse)]">

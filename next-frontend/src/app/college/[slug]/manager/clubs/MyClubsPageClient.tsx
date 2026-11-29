@@ -6,12 +6,13 @@ import { useMyClubsQuery } from '@/lib/api/manager';
 import ManagerLayout from '@/components/manager/ManagerLayout';
 import {
   Building2,
-  Sparkles,
   AlertCircle,
   RefreshCw,
   Search,
   ArrowRight,
   Plus,
+  Calendar,
+  Users,
 } from 'lucide-react';
 
 export interface MyClubsPageClientProps {
@@ -40,40 +41,62 @@ export function MyClubsPageClient({ slug }: MyClubsPageClientProps) {
   return (
     <ManagerLayout slug={slug}>
       <div className="space-y-6">
-        {/* Header Banner */}
-        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-xs">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        {/* Header */}
+        <section className="border-b border-[var(--line)] pb-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2 mb-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--primary)]">
+              <div className="flex flex-wrap items-center gap-2 mb-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--primary-soft)] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--primary)]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[var(--primary)]" />
-                  Club Portfolio
+                  Event Manager
                 </span>
-                <span className="text-xs uppercase tracking-wider text-[var(--ink-soft)]">
+                <span className="inline-flex items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--ink-soft)]">
                   {slug ? slug.toUpperCase() : 'CAMPUS'}
                 </span>
               </div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl">
-                My Managed Clubs
+              <h1 className="font-display text-3xl font-bold tracking-tight text-[var(--ink)] sm:text-4xl">
+                My Managed{' '}
+                <span className="font-serif italic text-[var(--primary)]">Clubs</span>
               </h1>
-              <p className="mt-1 text-xs text-[var(--ink-soft)] max-w-xl">
-                Select a club to edit details, upload logos & cover photos, manage campus events, and organize photo galleries.
+              <p className="mt-2 text-xs sm:text-sm text-[var(--ink-soft)] max-w-xl leading-relaxed">
+                Select a club to edit details, upload logos &amp; cover photos, manage campus events, and organize photo galleries.
               </p>
             </div>
 
-            {/* Search Input */}
-            <div className="relative w-full md:w-72">
-              <Search className="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-soft)]" />
-              <input
-                type="text"
-                placeholder="Filter clubs..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] pl-10 pr-4 py-2 text-xs font-medium text-[var(--ink)] placeholder-[var(--ink-soft)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--primary)] transition-all"
-              />
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => refetch()}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] shadow-xs hover:bg-[var(--primary-soft)]/50 transition-colors cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5 text-[var(--ink-soft)]" />
+                <span>Refresh</span>
+              </button>
+
+              {clubs.length > 0 && (
+                <Link
+                  href={getPath(`/manager/clubs/${clubs[0].id}/events/create`)}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-[var(--on-primary)] shadow-xs hover:bg-[var(--primary-strong)] transition-colors"
+                >
+                  <Calendar className="h-3.5 w-3.5" />
+                  <span>Create event</span>
+                </Link>
+              )}
             </div>
           </div>
         </section>
+
+        {/* Search Input */}
+        <div className="relative w-full max-w-sm">
+          <Search className="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-soft)] pointer-events-none" />
+          <input
+            type="text"
+            placeholder="Filter clubs by name or description..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] pl-10 pr-4 py-2.5 text-xs font-medium text-[var(--ink)] placeholder-[var(--ink-soft)]/70 shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--primary)] transition-all"
+          />
+        </div>
 
         {/* Error Alert */}
         {isError && (
@@ -147,14 +170,25 @@ export function MyClubsPageClient({ slug }: MyClubsPageClientProps) {
               const initials = club.name ? club.name.slice(0, 2).toUpperCase() : 'CL';
               const clubHref = getPath(`/manager/clubs/${club.id}`);
               const createEventHref = getPath(`/manager/clubs/${club.id}/events/create`);
+              const clubMeta = club as unknown as {
+                _count?: { members?: number };
+                membersCount?: number;
+                memberCount?: number;
+              };
+              const memberCount =
+                clubMeta._count?.members ??
+                clubMeta.membersCount ??
+                clubMeta.memberCount ??
+                club.members?.length ??
+                0;
 
               return (
                 <div
                   key={club.id}
-                  className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs hover:border-[var(--primary)] hover:shadow-md transition-all flex flex-col justify-between"
+                  className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs hover:border-[var(--primary)]/50 hover:shadow-md transition-all flex flex-col justify-between"
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-3">
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-3.5">
                       {logoUrl ? (
                         <img
                           src={logoUrl}
@@ -174,38 +208,38 @@ export function MyClubsPageClient({ slug }: MyClubsPageClientProps) {
                         >
                           {club.name}
                         </Link>
-                        <span className="text-[10px] font-semibold text-[var(--primary)] bg-[var(--primary-soft)] px-2 py-0.5 rounded-full inline-block mt-0.5">
-                          Manager Access
-                        </span>
+                        <p className="text-xs font-semibold text-[var(--primary)] mt-0.5">
+                          Event Manager
+                        </p>
                       </div>
                     </div>
 
                     <p className="text-xs text-[var(--ink-soft)] line-clamp-2 leading-relaxed">
                       {club.description || 'No description provided for this campus club.'}
                     </p>
+
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink-soft)]">
+                      <Users className="h-3.5 w-3.5 shrink-0" />
+                      <span>{memberCount === 1 ? '1 member' : `${memberCount} members`}</span>
+                    </div>
                   </div>
 
-                  <div className="pt-4 mt-4 border-t border-[var(--line)] flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-[var(--ink-soft)]">
-                      {club.members ? `${club.members.length} members` : 'Active'}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <Link
-                        href={createEventHref}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] px-2.5 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--primary)] hover:bg-[var(--primary-soft)]/50 transition-colors"
-                        title="Create event for this club"
-                      >
-                        <Plus className="h-3 w-3" />
-                        <span>Event</span>
-                      </Link>
-                      <Link
-                        href={clubHref}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] px-2.5 py-1 text-xs font-semibold text-[var(--on-primary)] hover:bg-[var(--primary-strong)] transition-colors"
-                      >
-                        <span>Manage</span>
-                        <ArrowRight className="h-3 w-3" />
-                      </Link>
-                    </div>
+                  <div className="pt-4 mt-4 border-t border-[var(--line)] flex items-center justify-between gap-2.5">
+                    <Link
+                      href={clubHref}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--ink)] shadow-xs hover:border-[var(--primary)]/50 hover:bg-[var(--bg)] transition-colors"
+                    >
+                      <span>Manage club</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                    <Link
+                      href={createEventHref}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-[var(--primary-soft)] px-3.5 py-1.5 text-xs font-bold text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] transition-colors"
+                      title="Create event for this club"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>New event</span>
+                    </Link>
                   </div>
                 </div>
               );

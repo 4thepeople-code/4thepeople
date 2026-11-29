@@ -103,12 +103,6 @@ export function EventCertificatesSection({
       {/* Section Header: Prominently Highlighted Title and Description */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 border-b border-[var(--line)] pb-6">
         <div className="space-y-2">
-          {/* Pill Badge */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/30 text-[10px] font-bold uppercase tracking-wider shadow-xs">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Official Accreditation & Verification Hub</span>
-          </div>
-
           {/* Highlighted Title and Description */}
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[var(--primary)] to-indigo-600 text-white flex items-center justify-center shadow-md shadow-[var(--primary)]/30 shrink-0">

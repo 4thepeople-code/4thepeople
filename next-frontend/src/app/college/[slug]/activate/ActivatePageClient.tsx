@@ -7,6 +7,7 @@ import {
   useStudentActivationRequestMutation,
   useStudentActivationConfirmMutation,
 } from '@/lib/api/auth';
+import { useDepartments } from '@/lib/api/departments';
 import {
   AuthShell,
   AuthAlert,
@@ -18,6 +19,8 @@ import {
 import {
   KeyRound,
   User,
+  Phone,
+  BookOpen,
   CheckCircle2,
   XCircle,
   ArrowRight,
@@ -40,6 +43,11 @@ export function ActivatePageClient({ slug, initialRollNumber = '' }: ActivatePag
 
   // Form inputs
   const [rollNumber, setRollNumber] = useState(initialRollNumber);
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [department, setDepartment] = useState('');
+  const [gender, setGender] = useState('');
+  const [yearOfStudy, setYearOfStudy] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -52,6 +60,7 @@ export function ActivatePageClient({ slug, initialRollNumber = '' }: ActivatePag
 
   const requestMutation = useStudentActivationRequestMutation();
   const confirmMutation = useStudentActivationConfirmMutation(slug);
+  const departmentsQuery = useDepartments(slug);
 
   // Password Policy Checks (OWASP/S1 Backend aligned)
   const passwordCriteria = {
@@ -121,9 +130,31 @@ export function ActivatePageClient({ slug, initialRollNumber = '' }: ActivatePag
 
     const cleanRoll = rollNumber.trim().toUpperCase();
     const cleanCode = code.trim();
+    const cleanName = fullName.trim();
+    const cleanPhone = phone.trim();
 
     if (!cleanRoll) {
       setErrorMessage('Roll number is missing.');
+      return;
+    }
+    if (!cleanName || cleanName.length < 2) {
+      setErrorMessage('Please enter your full name.');
+      return;
+    }
+    if (!cleanPhone) {
+      setErrorMessage('Please enter your phone number.');
+      return;
+    }
+    if (!department) {
+      setErrorMessage('Please select your department.');
+      return;
+    }
+    if (!gender) {
+      setErrorMessage('Please select your gender.');
+      return;
+    }
+    if (!yearOfStudy) {
+      setErrorMessage('Please select your year of study.');
       return;
     }
     if (!cleanCode) {
@@ -144,6 +175,11 @@ export function ActivatePageClient({ slug, initialRollNumber = '' }: ActivatePag
         rollNumber: cleanRoll,
         code: cleanCode,
         password,
+        name: cleanName,
+        phone: cleanPhone,
+        department,
+        gender,
+        yearOfStudy,
       });
 
       // Redirect to login with prefilled roll number and success banner
@@ -191,7 +227,7 @@ export function ActivatePageClient({ slug, initialRollNumber = '' }: ActivatePag
       }
       subtitle={`Set up your ${collegeDisplay} student credentials in two quick steps.`}
       footer={
-        <div className="space-y-4">
+        <div className="space-y-2.5 md:space-y-4">
           <div className="relative flex items-center justify-center">
             <div className="w-full border-t border-[#16181d]/10 dark:border-white/10" />
             <span className="bg-white dark:bg-[#14171f] px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#4b5060]/70 dark:text-[#a7acbb]/70 whitespace-nowrap">
@@ -200,26 +236,26 @@ export function ActivatePageClient({ slug, initialRollNumber = '' }: ActivatePag
             <div className="w-full border-t border-[#16181d]/10 dark:border-white/10" />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2 md:gap-3">
             <Link
               href={`/college/${slug}/login`}
-              className="group flex flex-col items-center justify-center gap-1.5 py-3 px-3 rounded-xl border border-[#16181d]/12 dark:border-white/12 bg-white dark:bg-[#14171f] hover:border-[#4f46e8]/45 dark:hover:border-[#8183ff]/45 text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7] shadow-xs transition-all"
+              className="group flex flex-col items-center justify-center gap-1 py-2 md:py-3 px-2.5 md:px-3 rounded-xl border border-[#16181d]/12 dark:border-white/12 bg-white dark:bg-[#14171f] hover:border-[#4f46e8]/45 dark:hover:border-[#8183ff]/45 text-[11px] md:text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7] shadow-xs transition-all"
             >
-              <GraduationCap className="w-4 h-4 text-[#4b5060] dark:text-[#a7acbb] group-hover:text-[#4f46e8] dark:group-hover:text-[#8183ff] transition-colors" />
+              <GraduationCap className="w-3.5 h-3.5 md:w-4 md:h-4 text-[#4b5060] dark:text-[#a7acbb] group-hover:text-[#4f46e8] dark:group-hover:text-[#8183ff] transition-colors" />
               <span>Student Portal</span>
             </Link>
             <Link
               href={`/college/${slug}/login/manager`}
-              className="group flex flex-col items-center justify-center gap-1.5 py-3 px-3 rounded-xl border border-[#16181d]/12 dark:border-white/12 bg-white dark:bg-[#14171f] hover:border-[#4f46e8]/45 dark:hover:border-[#8183ff]/45 text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7] shadow-xs transition-all"
+              className="group flex flex-col items-center justify-center gap-1 py-2 md:py-3 px-2.5 md:px-3 rounded-xl border border-[#16181d]/12 dark:border-white/12 bg-white dark:bg-[#14171f] hover:border-[#4f46e8]/45 dark:hover:border-[#8183ff]/45 text-[11px] md:text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7] shadow-xs transition-all"
             >
-              <Shield className="w-4 h-4 text-[#4b5060] dark:text-[#a7acbb] group-hover:text-[#4f46e8] dark:group-hover:text-[#8183ff] transition-colors" />
+              <Shield className="w-3.5 h-3.5 md:w-4 md:h-4 text-[#4b5060] dark:text-[#a7acbb] group-hover:text-[#4f46e8] dark:group-hover:text-[#8183ff] transition-colors" />
               <span>Manager Portal</span>
             </Link>
           </div>
         </div>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-2.5 md:space-y-4">
         {/* Clean Stepper Indicator */}
         <div className="flex items-center justify-center gap-2.5 text-xs font-semibold pb-1">
           <div
@@ -311,30 +347,165 @@ export function ActivatePageClient({ slug, initialRollNumber = '' }: ActivatePag
         {/* STEP 2: Verify Code and Configure Password */}
         {step === 2 && (
           <form onSubmit={handleConfirmActivation} className="space-y-4">
+            {/* Enrolled Student Identity Banner */}
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-[#16181d]/10 dark:border-white/12 bg-[#faf7f2] dark:bg-[#0d0f14] px-3.5 py-2.5">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#4b5060] dark:text-[#a7acbb]">
+                  Enrolled Student Identity
+                </p>
+                <p className="mt-0.5 text-xs font-mono font-bold text-[#4f46e8] dark:text-[#8183ff] truncate">
+                  {rollNumber} <span className="text-[#4b5060]/60 dark:text-[#a7acbb]/60">&bull;</span>{' '}
+                  <span className="text-[#16181d] dark:text-[#f2f3f7]">{collegeDisplay}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="shrink-0 text-xs font-semibold text-[#4f46e8] dark:text-[#8183ff] hover:underline cursor-pointer"
+              >
+                Change Roll
+              </button>
+            </div>
+
+            {/* Full Name */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
+              <label
+                htmlFor="fullName"
+                className="block text-[11px] font-bold uppercase tracking-[0.08em] text-[#4b5060] dark:text-[#a7acbb]"
+              >
+                Full Name <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4b5060]/70 dark:text-[#a7acbb]/70 pointer-events-none" />
+                <input
+                  id="fullName"
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="e.g. Rahul Sharma"
+                  className={authInputWithIconClass}
+                  autoComplete="name"
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Phone Number */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="phone"
+                className="block text-[11px] font-bold uppercase tracking-[0.08em] text-[#4b5060] dark:text-[#a7acbb]"
+              >
+                Phone Number <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
+              </label>
+              <div className="relative">
+                <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4b5060]/70 dark:text-[#a7acbb]/70 pointer-events-none" />
+                <input
+                  id="phone"
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="e.g. 9876543210"
+                  className={authInputWithIconClass}
+                  autoComplete="tel"
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Department & Gender */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
                 <label
-                  htmlFor="step2Roll"
+                  htmlFor="department"
                   className="block text-[11px] font-bold uppercase tracking-[0.08em] text-[#4b5060] dark:text-[#a7acbb]"
                 >
-                  Roll Number
+                  Department <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
                 </label>
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="text-xs font-semibold text-[#4f46e8] dark:text-[#8183ff] hover:underline cursor-pointer"
-                >
-                  Change
-                </button>
+                <div className="relative">
+                  <GraduationCap className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4b5060]/70 dark:text-[#a7acbb]/70 pointer-events-none" />
+                  <select
+                    id="department"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    className={authInputWithIconClass}
+                    required
+                  >
+                    <option value="">Select Department</option>
+                    {departmentsQuery.data && departmentsQuery.data.length > 0 ? (
+                      departmentsQuery.data.map((dept) => (
+                        <option key={dept.id} value={dept.name}>
+                          {dept.name} {dept.shortCode ? `(${dept.shortCode})` : ''}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="Computer Science and Engineering">
+                          Computer Science &amp; Engineering (CSE)
+                        </option>
+                        <option value="Information Technology">Information Technology (IT)</option>
+                        <option value="Electronics and Communication Engineering">
+                          Electronics &amp; Communication (ECE)
+                        </option>
+                        <option value="Electrical and Electronics Engineering">
+                          Electrical &amp; Electronics (EEE)
+                        </option>
+                        <option value="Mechanical Engineering">Mechanical Engineering (MECH)</option>
+                        <option value="Civil Engineering">Civil Engineering (CIVIL)</option>
+                      </>
+                    )}
+                  </select>
+                </div>
               </div>
-              <input
-                id="step2Roll"
-                type="text"
-                value={rollNumber}
-                onChange={(e) => setRollNumber(e.target.value.toUpperCase())}
-                className={`${authInputBaseClass} px-3.5 py-2.5 uppercase font-mono tracking-wider`}
-                required
-              />
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="gender"
+                  className="block text-[11px] font-bold uppercase tracking-[0.08em] text-[#4b5060] dark:text-[#a7acbb]"
+                >
+                  Gender <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
+                </label>
+                <select
+                  id="gender"
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
+                  className={`${authInputBaseClass} px-3.5 py-2.5`}
+                  required
+                >
+                  <option value="">Select Gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                  <option value="Prefer not to say">Prefer not to say</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Year of Study */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="yearOfStudy"
+                className="block text-[11px] font-bold uppercase tracking-[0.08em] text-[#4b5060] dark:text-[#a7acbb]"
+              >
+                Year of Study <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
+              </label>
+              <div className="relative">
+                <BookOpen className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4b5060]/70 dark:text-[#a7acbb]/70 pointer-events-none" />
+                <select
+                  id="yearOfStudy"
+                  value={yearOfStudy}
+                  onChange={(e) => setYearOfStudy(e.target.value)}
+                  className={authInputWithIconClass}
+                  required
+                >
+                  <option value="">Select Year</option>
+                  <option value="1st Year">1st Year</option>
+                  <option value="2nd Year">2nd Year</option>
+                  <option value="3rd Year">3rd Year</option>
+                  <option value="4th Year">4th Year</option>
+                  <option value="Post Graduate">Post Graduate</option>
+                </select>
+              </div>
             </div>
 
             <div className="space-y-1.5">

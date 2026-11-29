@@ -30,7 +30,6 @@ import {
   Upload,
   Trash2,
   MapPin,
-  Sparkles,
   AlertCircle,
   CheckCircle2,
   Loader2,
@@ -485,7 +484,6 @@ export function ManagerClubDetailClient({ slug, clubId }: ManagerClubDetailClien
                   <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)]/50 p-5 space-y-4">
                     <div>
                       <h3 className="font-display text-sm font-bold text-[var(--ink)] flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-[var(--primary)]" />
                         <span>Club Cover Banner</span>
                       </h3>
                       <p className="text-xs text-[var(--ink-soft)] font-medium mt-1 leading-relaxed">
@@ -840,9 +838,7 @@ export function ManagerClubDetailClient({ slug, clubId }: ManagerClubDetailClien
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center p-4">
-                              <Sparkles className="w-8 h-8 text-[var(--primary)]/40" />
-                            </div>
+                            <div className="w-full h-full flex items-center justify-center p-4" />
                           )}
 
                           {/* Event Visibility Badge */}

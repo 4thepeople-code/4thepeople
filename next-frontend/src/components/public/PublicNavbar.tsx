@@ -68,24 +68,24 @@ export function PublicNavbar({ collegeSlug, collegeName, collegeLogo }: PublicNa
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between">
             {/* Logo */}
-            <Link className="group flex items-center gap-3" href={homeHref}>
-              <BrandLogo size="md" variant="dark" />
+            <Link className="group flex items-center gap-2.5 sm:gap-3 shrink-0" href={homeHref}>
+              <BrandLogo size="md" variant="dark" className="shrink-0" />
               <span
                 aria-hidden="true"
-                className="h-9 w-px bg-[var(--border-strong)] inline-block self-center opacity-60"
+                className="h-9 w-px bg-[var(--border-strong)] inline-block self-center opacity-60 shrink-0"
               />
-              <div className="flex flex-col items-center justify-center">
+              <div className="flex flex-col items-center justify-center shrink-0">
                 {logoUrl && (
                   <img
                     src={logoUrl}
                     alt={`${collegeName || collegeSlug.toUpperCase()} Logo`}
-                    className="h-11 w-11 sm:h-12 sm:w-12 rounded-full object-contain border border-[var(--border-strong)] bg-white p-0.5 shadow-sm shrink-0 group-hover:scale-105 transition-transform"
+                    className="h-9 w-9 sm:h-11 sm:w-11 rounded-full object-contain border border-[var(--border-strong)] bg-white p-0.5 shadow-sm shrink-0 group-hover:scale-105 transition-transform"
                     onError={(e) => {
                       (e.currentTarget as HTMLElement).style.display = 'none';
                     }}
                   />
                 )}
-                <span className="font-display text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-[var(--text-secondary)] mt-0.5 text-center leading-none group-hover:text-[var(--accent-strong)] transition-colors">
+                <span className="font-display text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-[var(--text-secondary)] mt-0.5 text-center leading-none group-hover:text-[var(--accent-strong)] transition-colors">
                   {collegeName || collegeSlug.toUpperCase()}
                 </span>
               </div>

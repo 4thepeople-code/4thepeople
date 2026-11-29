@@ -11,7 +11,7 @@ import {
   useUpdateClubEventMutation,
   useCancelClubEventMutation,
   useDeleteClubEventMutation,
-  useEventAttendeesQuery,
+  useAllEventAttendeesQuery,
   uploadEventCover,
   deleteEventCover,
   uploadEventGallery,
@@ -36,7 +36,6 @@ import {
   Loader2,
   Save,
   Image as ImageIcon,
-  Sparkles,
   Plus,
   ExternalLink,
   Users,
@@ -46,6 +45,10 @@ import {
   Filter,
   Globe,
   Building2,
+  Search,
+  X,
+  ChevronDown,
+  RefreshCw,
 } from 'lucide-react';
 
 export interface ManagerEventDetailClientProps {
@@ -73,10 +76,26 @@ export function ManagerEventDetailClient({
 
   const getPath = (subPath: string) => `/college/${slug}${subPath}`;
 
-  // State: Pagination & Filter for Attendees
+  // State: Pagination, Search & Filter for Attendees
+  const ATTENDEES_PAGE_SIZE = 10;
   const [attendeePage, setAttendeePage] = useState(1);
   const [participantTypeFilter, setParticipantTypeFilter] = useState<'ALL' | 'STUDENT' | 'EXTERNAL'>('ALL');
+  const [attendeeSearch, setAttendeeSearch] = useState('');
+  const [expandedAttendeeId, setExpandedAttendeeId] = useState<string | null>(null);
+  const [expandedDesktopTeamIds, setExpandedDesktopTeamIds] = useState<Record<string, boolean>>({});
   const [isExporting, setIsExporting] = useState(false);
+  const attendeesTopRef = React.useRef<HTMLDivElement | null>(null);
+  const shouldScrollAttendeesOnPageChange = React.useRef(false);
+
+  const toggleDesktopTeamRow = (id: string) => {
+    setExpandedDesktopTeamIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  React.useEffect(() => {
+    if (!shouldScrollAttendeesOnPageChange.current) return;
+    shouldScrollAttendeesOnPageChange.current = false;
+    attendeesTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [attendeePage]);
 
   // Queries
   const {
@@ -89,9 +108,90 @@ export function ManagerEventDetailClient({
   const {
     data: attendeesData,
     isLoading: attendeesLoading,
+    isFetching: attendeesFetching,
     isError: attendeesError,
     refetch: refetchAttendees,
-  } = useEventAttendeesQuery(slug, clubId, eventId, attendeePage, 10, participantTypeFilter);
+  } = useAllEventAttendeesQuery(
+    slug,
+    clubId,
+    eventId,
+    participantTypeFilter
+  );
+
+  // Filter full dataset first, then paginate
+  const filteredRegistrations = React.useMemo(() => {
+    const all = attendeesData?.registrations ?? [];
+    const needle = attendeeSearch.trim().toLowerCase();
+    if (!needle) return all;
+
+    return all.filter((reg) => {
+      const ext = reg as unknown as {
+        participantPhone?: string | null;
+        teamName?: string | null;
+        team?: { name?: string | null } | null;
+        externalParticipant?: { phone?: string | null } | null;
+        user?: { phone?: string | null; rollNumber?: string | null } | null;
+      };
+      const answers = (reg.formAnswers || {}) as Record<string, unknown>;
+      const teamLeader = (
+        answers.teamLeader && typeof answers.teamLeader === 'object' ? answers.teamLeader : {}
+      ) as Record<string, unknown>;
+      const teamMembers = Array.isArray(answers.teamMembers)
+        ? (answers.teamMembers as Array<Record<string, unknown>>)
+        : [];
+      const memberValues = teamMembers.flatMap((m) => [
+        m?.name,
+        m?.email,
+        m?.rollNumber,
+        m?.phone,
+        m?.collegeName,
+        m?.institutionName,
+      ]);
+
+      const candidates = [
+        reg.participantName,
+        reg.user?.name,
+        reg.participantEmail,
+        reg.user?.email,
+        reg.participantRollNumber,
+        ext.user?.rollNumber,
+        reg.participantCollegeName,
+        ext.participantPhone,
+        ext.user?.phone,
+        ext.externalParticipant?.phone,
+        ext.teamName,
+        ext.team?.name,
+        answers.teamName,
+        teamLeader.name,
+        teamLeader.email,
+        teamLeader.rollNumber,
+        teamLeader.phone,
+        teamLeader.collegeName,
+        teamLeader.institutionName,
+        ...memberValues,
+      ];
+
+      return candidates.some((val) =>
+        (typeof val === 'string' ? val : '').toLowerCase().includes(needle)
+      );
+    });
+  }, [attendeesData?.registrations, attendeeSearch]);
+
+  const totalFilteredPages = Math.max(
+    1,
+    Math.ceil(filteredRegistrations.length / ATTENDEES_PAGE_SIZE)
+  );
+
+  const paginatedRegistrations = React.useMemo(() => {
+    const startIdx = (attendeePage - 1) * ATTENDEES_PAGE_SIZE;
+    return filteredRegistrations.slice(startIdx, startIdx + ATTENDEES_PAGE_SIZE);
+  }, [filteredRegistrations, attendeePage]);
+
+  React.useEffect(() => {
+    if (attendeePage > totalFilteredPages) {
+      setAttendeePage(totalFilteredPages);
+    }
+  }, [attendeePage, totalFilteredPages]);
 
   const handleExportCsv = async () => {
     try {
@@ -125,8 +225,13 @@ export function ManagerEventDetailClient({
   const [customLocation, setCustomLocation] = useState<string | null>(null);
   const [customStartAt, setCustomStartAt] = useState<string | null>(null);
   const [customEndAt, setCustomEndAt] = useState<string | null>(null);
+  const [customRegistrationDeadline, setCustomRegistrationDeadline] = useState<string | null>(null);
   const [customRegistrationUrl, setCustomRegistrationUrl] = useState<string | null>(null);
   const [customVisibility, setCustomVisibility] = useState<EventVisibility | null>(null);
+  const [customTeamEnabled, setCustomTeamEnabled] = useState<boolean | null>(null);
+  const [customMinTeamSize, setCustomMinTeamSize] = useState<number | null>(null);
+  const [customMaxTeamSize, setCustomMaxTeamSize] = useState<number | null>(null);
+  const [customAllowSolo, setCustomAllowSolo] = useState<boolean | null>(null);
   const [isVisibilityConfirmOpen, setIsVisibilityConfirmOpen] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -135,6 +240,11 @@ export function ManagerEventDetailClient({
   const location = customLocation ?? (event?.location || '');
   const startAt = customStartAt ?? formatDateForInput(event?.startAt);
   const endAt = customEndAt ?? formatDateForInput(event?.endAt);
+  const registrationDeadline =
+    customRegistrationDeadline ??
+    formatDateForInput(
+      (event as unknown as { registrationDeadline?: string | null })?.registrationDeadline
+    );
   const registrationUrl =
     customRegistrationUrl ??
     (event?.registrationUrl ||
@@ -143,6 +253,22 @@ export function ManagerEventDetailClient({
       '');
   const currentVisibility: EventVisibility = event?.visibility || 'COLLEGE';
   const visibility: EventVisibility = customVisibility ?? currentVisibility;
+
+  const existingTeamSettings = (
+    (event?.customFormDefinition as Record<string, unknown> | null | undefined)?.teamSettings as
+      | {
+          enabled?: boolean;
+          minTeamSize?: number;
+          maxTeamSize?: number;
+          allowIndividual?: boolean;
+        }
+      | undefined
+  ) || {};
+  const enableTeamRegistration = customTeamEnabled ?? Boolean(existingTeamSettings.enabled);
+  const minTeamSize = customMinTeamSize ?? (existingTeamSettings.minTeamSize || 2);
+  const maxTeamSize = customMaxTeamSize ?? (existingTeamSettings.maxTeamSize || 4);
+  const allowIndividualRegistration =
+    customAllowSolo ?? (existingTeamSettings.allowIndividual !== false);
 
   // Cover Image State
   const [coverUploading, setCoverUploading] = useState(false);
@@ -198,6 +324,23 @@ export function ManagerEventDetailClient({
       }
     }
 
+    if (registrationDeadline) {
+      const deadline = new Date(registrationDeadline);
+      if (isNaN(deadline.getTime())) {
+        setFormError('Registration deadline is invalid.');
+        return;
+      }
+      if (deadline > start) {
+        setFormError('Registration deadline cannot be after event start date/time.');
+        return;
+      }
+    }
+
+    if (enableTeamRegistration && maxTeamSize < minTeamSize) {
+      setFormError('Max team size must be greater than or equal to min team size.');
+      return;
+    }
+
     // Check if visibility changed relative to the loaded event
     if (customVisibility !== null && customVisibility !== currentVisibility) {
       setIsVisibilityConfirmOpen(true);
@@ -209,6 +352,21 @@ export function ManagerEventDetailClient({
 
   const doSaveEvent = async () => {
     try {
+      const existingCustomForm =
+        event?.customFormDefinition && typeof event.customFormDefinition === 'object'
+          ? (event.customFormDefinition as Record<string, unknown>)
+          : {};
+
+      const nextCustomFormDefinition = {
+        ...existingCustomForm,
+        teamSettings: {
+          enabled: enableTeamRegistration,
+          minTeamSize: Number(minTeamSize) || 2,
+          maxTeamSize: Math.max(Number(minTeamSize) || 2, Number(maxTeamSize) || 2),
+          allowIndividual: allowIndividualRegistration,
+        },
+      };
+
       await updateEventMutation.mutateAsync({
         clubId,
         eventId,
@@ -219,8 +377,12 @@ export function ManagerEventDetailClient({
           registrationUrl: registrationUrl.trim() || undefined,
           startAt: new Date(startAt).toISOString(),
           endAt: endAt ? new Date(endAt).toISOString() : null,
+          registrationDeadline: registrationDeadline
+            ? new Date(registrationDeadline).toISOString()
+            : null,
           visibility,
-        },
+          customFormDefinition: nextCustomFormDefinition as unknown as Record<string, unknown>,
+        } as Parameters<typeof updateEventMutation.mutateAsync>[0]['data'],
       });
 
       showToast('Event updated successfully!');
@@ -229,8 +391,13 @@ export function ManagerEventDetailClient({
       setCustomLocation(null);
       setCustomStartAt(null);
       setCustomEndAt(null);
+      setCustomRegistrationDeadline(null);
       setCustomRegistrationUrl(null);
       setCustomVisibility(null);
+      setCustomTeamEnabled(null);
+      setCustomMinTeamSize(null);
+      setCustomMaxTeamSize(null);
+      setCustomAllowSolo(null);
       setIsVisibilityConfirmOpen(false);
       queryClient.invalidateQueries({
         queryKey: queryKeys.tenant(slug).events.detail(clubId, eventId),
@@ -434,7 +601,7 @@ export function ManagerEventDetailClient({
                 {!isCancelledOrCompleted && (
                   <button
                     onClick={() => setIsCancelModalOpen(true)}
-                    className="inline-flex min-h-9 items-center gap-1.5 px-3.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-bold rounded-xl backdrop-blur-md transition-colors cursor-pointer shadow-xs"
+                    className="inline-flex min-h-9 items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-300/80 text-xs font-bold rounded-xl transition-all cursor-pointer shadow-md"
                   >
                     <Ban className="w-3.5 h-3.5" />
                     <span>Cancel Event</span>
@@ -443,7 +610,7 @@ export function ManagerEventDetailClient({
 
                 <button
                   onClick={() => setIsDeleteModalOpen(true)}
-                  className="inline-flex min-h-9 items-center gap-1.5 px-3.5 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-xs font-bold rounded-xl backdrop-blur-md transition-colors cursor-pointer shadow-xs"
+                  className="inline-flex min-h-9 items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white border border-rose-400/80 text-xs font-bold rounded-xl transition-all cursor-pointer shadow-md"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete Event</span>
@@ -646,6 +813,110 @@ export function ManagerEventDetailClient({
                       min={startAt}
                     />
                   </div>
+
+                  {/* Registration Deadline */}
+                  <div className="md:col-span-2 space-y-1.5">
+                    <DateTimePicker
+                      label="Registration Deadline (Optional)"
+                      value={registrationDeadline}
+                      onChange={(val) => setCustomRegistrationDeadline(val)}
+                      max={startAt}
+                    />
+                    <p className="text-[11px] text-[var(--ink-soft)]">
+                      When student registrations and ticket sales automatically close. Defaults to event start time if omitted.
+                    </p>
+                  </div>
+
+                  {/* Team Registration */}
+                  <div className="md:col-span-2 pt-3 border-t border-[var(--line)] space-y-3">
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                          Team Registration
+                        </p>
+                        <p className="text-[11px] text-[var(--ink-soft)] mt-0.5">
+                          Allow participants to register as a team with a team leader and teammates.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={enableTeamRegistration}
+                        onClick={() => setCustomTeamEnabled(!enableTeamRegistration)}
+                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:ring-offset-2 ${
+                          enableTeamRegistration ? 'bg-[var(--primary)]' : 'bg-[var(--line)]'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ${
+                            enableTeamRegistration ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {enableTeamRegistration && (
+                      <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)]/60 p-4 space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
+                              Min Team Size *
+                            </label>
+                            <input
+                              type="number"
+                              min={2}
+                              max={10}
+                              value={minTeamSize}
+                              onChange={(e) => {
+                                const val = Math.max(2, Math.min(10, Number(e.target.value) || 2));
+                                setCustomMinTeamSize(val);
+                                if (maxTeamSize < val) {
+                                  setCustomMaxTeamSize(val);
+                                }
+                              }}
+                              className="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-all"
+                              required
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
+                              Max Team Size *
+                            </label>
+                            <input
+                              type="number"
+                              min={minTeamSize}
+                              max={20}
+                              value={maxTeamSize}
+                              onChange={(e) => {
+                                const val = Math.max(minTeamSize, Math.min(20, Number(e.target.value) || minTeamSize));
+                                setCustomMaxTeamSize(val);
+                              }}
+                              className="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-all"
+                              required
+                            />
+                          </div>
+                        </div>
+
+                        <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={allowIndividualRegistration}
+                            onChange={(e) => setCustomAllowSolo(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)]"
+                          />
+                          <div className="text-xs">
+                            <span className="font-bold text-[var(--ink)] block">
+                              Allow Solo / Individual Registrations
+                            </span>
+                            <span className="text-[11px] text-[var(--ink-soft)]">
+                              Candidates can choose to register either as a single individual or form a team.
+                            </span>
+                          </div>
+                        </label>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex justify-end pt-2">
@@ -692,7 +963,7 @@ export function ManagerEventDetailClient({
                   ) : (
                     <div className="w-full h-full flex items-center justify-center p-4 text-center text-[var(--ink-soft)]">
                       <div className="space-y-1">
-                        <Sparkles className="w-6 h-6 text-[var(--primary)]/60 mx-auto" />
+                        <ImageIcon className="w-6 h-6 text-[var(--primary)]/60 mx-auto" />
                         <p className="text-xs font-semibold">No cover image uploaded</p>
                       </div>
                     </div>
@@ -819,43 +1090,73 @@ export function ManagerEventDetailClient({
             </div>
 
             {/* Section 4: Attendees / Registrations Section */}
-            <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 lg:p-8 space-y-6 shadow-xs">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--line)] pb-4">
+            <div
+              ref={attendeesTopRef}
+              className="scroll-mt-24 [overflow-anchor:none] rounded-2xl sm:rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-3.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 shadow-xs"
+            >
+              <div className="space-y-3 border-b border-[var(--line)] pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
-                    <Users className="h-5 w-5" />
+                  <div className="grid h-9 w-9 sm:h-10 sm:w-10 shrink-0 place-items-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
+                    <Users className="h-4 w-4 sm:h-5 sm:w-5" />
                   </div>
-                  <div>
-                    <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink)]">
+                  <div className="min-w-0">
+                    <h2 className="font-display text-base sm:text-lg font-bold tracking-tight text-[var(--ink)]">
                       Event Attendees
                     </h2>
-                    <p className="text-xs text-[var(--ink-soft)]">
+                    <p className="text-xs text-[var(--ink-soft)] truncate sm:whitespace-normal">
                       Registered campus students, cross-college attendees, and external guests
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleExportCsv}
-                    disabled={isExporting}
-                    className="inline-flex min-h-9 items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--primary-soft)]/60 transition-colors cursor-pointer shadow-xs"
-                  >
-                    <Download className={`w-3.5 h-3.5 ${isExporting ? 'animate-bounce' : ''}`} />
-                    <span>{isExporting ? 'Exporting...' : 'Export CSV'}</span>
-                  </button>
+                {/* Compact row: Registered / Capacity progress + Export CSV */}
+                {(() => {
+                  const totalRegistered = attendeesData?.total || 0;
+                  const capacity = event.capacity || 0;
+                  const fillPct = capacity > 0 ? Math.min(100, Math.round((totalRegistered / capacity) * 100)) : 0;
+                  return (
+                    <div className="flex items-center justify-between gap-3 pt-1">
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)]">
+                          <span className="whitespace-nowrap">
+                            {capacity > 0
+                              ? `${totalRegistered} / ${capacity} registered`
+                              : `${totalRegistered} registered`}
+                          </span>
+                        </div>
+                        {capacity > 0 && (
+                          <div
+                            className="h-1.5 w-full max-w-[220px] rounded-full bg-[var(--line)] overflow-hidden"
+                            role="progressbar"
+                            aria-valuenow={totalRegistered}
+                            aria-valuemin={0}
+                            aria-valuemax={capacity}
+                          >
+                            <div
+                              className="h-full rounded-full bg-[var(--primary)] transition-all duration-300"
+                              style={{ width: `${fillPct}%` }}
+                            />
+                          </div>
+                        )}
+                      </div>
 
-                  <span className="px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border border-[var(--line)] bg-[var(--bg)] text-[var(--ink-soft)]">
-                    {attendeesData?.total || 0} Registered
-                    {event.capacity ? ` / ${event.capacity} Capacity` : ''}
-                  </span>
-                </div>
+                      <button
+                        type="button"
+                        onClick={handleExportCsv}
+                        disabled={isExporting}
+                        className="inline-flex min-h-9 shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--primary-soft)]/60 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
+                      >
+                        <Download className={`w-3.5 h-3.5 ${isExporting ? 'animate-bounce' : ''}`} />
+                        <span>{isExporting ? 'Exporting...' : 'Export CSV'}</span>
+                      </button>
+                    </div>
+                  );
+                })()}
               </div>
 
-              {/* Participant Type Filters */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-xs font-bold text-[var(--ink-soft)] flex items-center gap-1 mr-1">
+              {/* Horizontally Scrollable Participant Type Filters */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                <span className="text-xs font-bold text-[var(--ink-soft)] flex items-center gap-1 mr-1 shrink-0 whitespace-nowrap">
                   <Filter className="w-3.5 h-3.5" /> Filter:
                 </span>
                 {(['ALL', 'STUDENT', 'EXTERNAL'] as const).map((type) => {
@@ -865,8 +1166,12 @@ export function ManagerEventDetailClient({
                     <button
                       key={type}
                       type="button"
-                      onClick={() => { setParticipantTypeFilter(type); setAttendeePage(1); }}
-                      className={`px-3 py-1 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                      onClick={() => {
+                        setParticipantTypeFilter(type);
+                        setAttendeePage(1);
+                        setExpandedAttendeeId(null);
+                      }}
+                      className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                         isActive
                           ? 'bg-[var(--primary)] text-white shadow-xs'
                           : 'border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-soft)] hover:bg-[var(--primary-soft)] hover:text-[var(--ink)]'
@@ -876,6 +1181,49 @@ export function ManagerEventDetailClient({
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Search Input + Refresh Button above the list */}
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-soft)]" />
+                  <input
+                    type="text"
+                    value={attendeeSearch}
+                    onChange={(e) => {
+                      setAttendeeSearch(e.target.value);
+                      setAttendeePage(1);
+                    }}
+                    placeholder="Search by name, email, roll no, or college..."
+                    aria-label="Search attendees"
+                    className="w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] pl-9 pr-9 py-2 text-xs font-medium text-[var(--ink)] placeholder:text-[var(--ink-soft)]/70 focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/15 transition-all"
+                  />
+                  {attendeeSearch && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAttendeeSearch('');
+                        setAttendeePage(1);
+                      }}
+                      aria-label="Clear search"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[var(--ink-soft)] hover:text-[var(--ink)] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => refetchAttendees()}
+                  disabled={attendeesFetching}
+                  aria-label="Refresh attendees"
+                  title="Refresh attendees"
+                  className="inline-flex h-9 w-9 sm:w-auto sm:px-3 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--ink)] hover:bg-[var(--primary-soft)]/60 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${attendeesFetching ? 'animate-spin text-[var(--primary)]' : ''}`} />
+                  <span className="hidden sm:inline">Refresh</span>
+                </button>
               </div>
 
               {attendeesLoading ? (
@@ -899,149 +1247,693 @@ export function ManagerEventDetailClient({
                     ? 'No attendees have registered for this event yet.'
                     : `No ${participantTypeFilter.toLowerCase()} attendees found.`}
                 </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="overflow-x-auto rounded-2xl border border-[var(--line)]">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-[var(--line)] bg-[var(--bg)]/50 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
-                          <th className="py-3 px-4">Attendee</th>
-                          <th className="py-3 px-4">Type</th>
-                          <th className="py-3 px-4">Email</th>
-                          <th className="py-3 px-4">Institution / Roll No</th>
-                          <th className="py-3 px-4">Registered Date</th>
-                          <th className="py-3 px-4">Payment & Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--line)]/50">
-                        {attendeesData.registrations.map((reg) => {
-                          const displayName =
-                            (typeof reg.participantName === 'string' && reg.participantName.trim()) ||
-                            (typeof reg.user?.name === 'string' && reg.user.name.trim()) ||
-                            'Anonymous Attendee';
-                          const displayInitials = displayName.slice(0, 2).toUpperCase();
-                          const displayEmail = reg.participantEmail || reg.user?.email || '—';
-                          const isExternal = reg.participantType === 'EXTERNAL';
-                          const isCross = Boolean(reg.homeCollegeId && event?.collegeId && reg.homeCollegeId !== event.collegeId);
-                          const institutionOrRoll =
-                            reg.participantCollegeName ||
-                            reg.participantRollNumber ||
-                            (isExternal ? 'Guest / External' : 'Campus Student');
+              ) : filteredRegistrations.length === 0 ? (
+                <div className="py-8 text-center text-[var(--ink-soft)] text-xs font-medium">
+                  No attendees found.
+                </div>
+              ) : (() => {
+                const formatRegisteredDate = (dateStr?: string | null) => {
+                  if (!dateStr) return '—';
+                  const d = new Date(dateStr);
+                  if (isNaN(d.getTime())) return '—';
+                  return d.toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  });
+                };
 
-                          const formatRegisteredDate = (dateStr?: string | null) => {
-                            if (!dateStr) return '—';
-                            const d = new Date(dateStr);
-                            if (isNaN(d.getTime())) return '—';
-                            return d.toLocaleDateString('en-US', {
-                              month: 'short',
-                              day: 'numeric',
-                              year: 'numeric',
-                              hour: 'numeric',
-                              minute: '2-digit',
-                            });
-                          };
+                return (
+                  <div className="space-y-4">
+                      {/* Mobile (≤767px): Stacked Expandable Card List */}
+                      <div className="md:hidden space-y-2.5">
+                        {paginatedRegistrations.map((reg) => {
+                            const ext = reg as unknown as {
+                              participantPhone?: string | null;
+                              teamName?: string | null;
+                              team?: { name?: string | null } | null;
+                              externalParticipant?: { phone?: string | null } | null;
+                              user?: { phone?: string | null; rollNumber?: string | null } | null;
+                            };
+                            const answers = (reg.formAnswers || {}) as Record<string, unknown>;
+                            const teamLeader = (
+                              answers.teamLeader && typeof answers.teamLeader === 'object'
+                                ? answers.teamLeader
+                                : {}
+                            ) as Record<string, unknown>;
+                            const teamMembers = Array.isArray(answers.teamMembers)
+                              ? (answers.teamMembers as Array<Record<string, unknown>>)
+                              : [];
+                            const teamName =
+                              ext.teamName ||
+                              ext.team?.name ||
+                              (typeof answers.teamName === 'string' && answers.teamName.trim()
+                                ? answers.teamName.trim()
+                                : null);
+                            const isTeam = Boolean(
+                              answers.isTeamRegistration ||
+                                answers.registrationType === 'team' ||
+                                teamMembers.length > 0 ||
+                                teamName
+                            );
 
-                          return (
-                            <tr
-                              key={reg.id}
-                              className="transition-colors hover:bg-[var(--primary-soft)]/20 text-[var(--ink)]"
-                            >
-                              <td className="py-3 px-4 flex items-center gap-3">
-                                {reg.user?.avatarUrl ? (
-                                  <img
-                                    src={reg.user.avatarUrl}
-                                    alt={displayName}
-                                    className="w-8 h-8 rounded-full object-cover border border-[var(--line)]"
-                                  />
-                                ) : (
-                                  <div className="w-8 h-8 rounded-xl flex items-center justify-center font-display font-bold text-xs uppercase bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20 shadow-xs">
-                                    {displayInitials}
-                                  </div>
-                                )}
-                                <span className="font-bold">{displayName}</span>
-                              </td>
-                              <td className="py-3 px-4">
-                                {isExternal ? (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                                    External Guest
-                                  </span>
-                                ) : isCross ? (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20">
-                                    Cross-College
-                                  </span>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                    Student
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-3 px-4 text-[var(--ink-soft)]">{displayEmail}</td>
-                              <td className="py-3 px-4 text-[var(--ink-soft)]">{institutionOrRoll}</td>
-                              <td className="py-3 px-4 text-[var(--ink-soft)]">
-                                {formatRegisteredDate(reg.registeredAt)}
-                              </td>
-                              <td className="py-3 px-4">
-                                {reg.isUserDeleted ? (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                                    User Deleted (Snapshot)
-                                  </span>
-                                ) : reg.paymentTransaction ? (
-                                  <div className="space-y-0.5">
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20">
-                                        Paid ₹{Number(reg.paymentTransaction.amount) || 0}
+                            const pickStr = (...vals: unknown[]) => {
+                              for (const v of vals) {
+                                if (typeof v === 'string' && v.trim()) return v.trim();
+                              }
+                              return null;
+                            };
+
+                            const displayName =
+                              pickStr(reg.participantName, reg.user?.name, teamLeader.name) ||
+                              'Anonymous Attendee';
+                            const displayEmail =
+                              pickStr(reg.participantEmail, reg.user?.email, teamLeader.email) || '—';
+                            const isExternal = reg.participantType === 'EXTERNAL';
+                            const phone =
+                              pickStr(
+                                ext.participantPhone,
+                                ext.user?.phone,
+                                ext.externalParticipant?.phone,
+                                answers.phone,
+                                teamLeader.phone
+                              ) || '—';
+                            const rollNumber =
+                              pickStr(
+                                reg.participantRollNumber,
+                                ext.user?.rollNumber,
+                                teamLeader.rollNumber
+                              ) || '—';
+                            const collegeName =
+                              pickStr(
+                                reg.participantCollegeName,
+                                teamLeader.collegeName,
+                                teamLeader.institutionName
+                              ) || (isExternal ? 'Guest / External' : 'Campus Student');
+                            const isExpanded = expandedAttendeeId === reg.id;
+
+                            return (
+                              <div
+                                key={reg.id}
+                                className="rounded-2xl border border-[var(--line)] bg-[var(--bg)]/60 transition-colors overflow-hidden"
+                              >
+                                <button
+                                  type="button"
+                                  aria-expanded={isExpanded}
+                                  onClick={() =>
+                                    setExpandedAttendeeId((prev) => (prev === reg.id ? null : reg.id))
+                                  }
+                                  className="w-full p-3.5 text-left cursor-pointer"
+                                >
+                                  <div className="min-w-0 space-y-1">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <span className="font-bold text-sm text-[var(--ink)] truncate">
+                                        {displayName}
                                       </span>
-                                      {reg.paymentTransaction.status === 'REFUNDED' && (
-                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-blue-500/20 text-blue-500">
-                                          Refunded
-                                        </span>
-                                      )}
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        {isTeam ? (
+                                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/25 whitespace-nowrap">
+                                            Team
+                                          </span>
+                                        ) : (
+                                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 whitespace-nowrap">
+                                            Individual
+                                          </span>
+                                        )}
+                                        <ChevronDown
+                                          className={`w-4 h-4 text-[var(--ink-soft)] transition-transform ${
+                                            isExpanded ? 'rotate-180' : ''
+                                          }`}
+                                        />
+                                      </div>
                                     </div>
-                                    {typeof reg.paymentTransaction.id === 'string' && (
-                                      <div className="text-[9px] font-mono text-[var(--ink-soft)] truncate max-w-[120px]" title={reg.paymentTransaction.id}>
-                                        Txn: {reg.paymentTransaction.id.slice(0, 8)}...
+
+                                    <p
+                                      className={`text-xs text-[var(--ink-soft)] ${
+                                        isExpanded ? 'break-all' : 'truncate'
+                                      }`}
+                                    >
+                                      {displayEmail}
+                                    </p>
+
+                                    {teamName && (
+                                      <div className="pt-0.5 flex flex-wrap items-center gap-1.5">
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--surface)] text-[var(--ink)] border border-[var(--line)] max-w-full">
+                                          <Users className="w-3 h-3 text-[var(--primary)] shrink-0" />
+                                          <span className="truncate">{teamName}</span>
+                                        </span>
                                       </div>
                                     )}
                                   </div>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                    Confirmed (Free)
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                                </button>
 
-                  {/* Attendees Pagination */}
-                  {(attendeesData.totalPages || 1) > 1 && (
-                    <div className="flex items-center justify-between pt-3 border-t border-[var(--line)]">
-                      <span className="text-xs text-[var(--ink-soft)]">
-                        Page {attendeePage} of {attendeesData.totalPages}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          disabled={attendeePage <= 1}
-                          onClick={() => setAttendeePage((p) => Math.max(1, p - 1))}
-                          className="p-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--primary-soft)]/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                        >
-                          <ChevronLeft className="w-4 h-4" />
-                        </button>
-                        <button
-                          disabled={attendeePage >= (attendeesData.totalPages || 1)}
-                          onClick={() => setAttendeePage((p) => p + 1)}
-                          className="p-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--primary-soft)]/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
+                                {isExpanded && (
+                                  <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--line)]/70 space-y-3 text-xs">
+                                    {isTeam ? (
+                                      <>
+                                        {/* Team Lead Section */}
+                                        <div className="space-y-2">
+                                          <p className="text-[10px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                                            Team Lead
+                                          </p>
+                                          <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)]/70 p-2.5 grid grid-cols-2 gap-x-3 gap-y-2">
+                                            <div className="min-w-0 col-span-2">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                Name
+                                              </p>
+                                              <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                {displayName}
+                                              </p>
+                                            </div>
+                                            <div className="min-w-0 col-span-2">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                Email
+                                              </p>
+                                              <p className="font-medium text-[var(--ink)] break-all mt-0.5">
+                                                {displayEmail}
+                                              </p>
+                                            </div>
+                                            <div className="min-w-0">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                Phone
+                                              </p>
+                                              <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                {phone}
+                                              </p>
+                                            </div>
+                                            <div className="min-w-0">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                Roll Number
+                                              </p>
+                                              <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                {rollNumber}
+                                              </p>
+                                            </div>
+                                            <div className="min-w-0">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                College
+                                              </p>
+                                              <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                {collegeName}
+                                              </p>
+                                            </div>
+                                            <div className="min-w-0">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                Registered At
+                                              </p>
+                                              <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                {formatRegisteredDate(reg.registeredAt)}
+                                              </p>
+                                            </div>
+                                          </div>
+                                        </div>
+
+                                        {/* Team Members Section */}
+                                        <div className="space-y-2">
+                                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                            Team Members ({teamMembers.length})
+                                          </p>
+                                          {teamMembers.length === 0 ? (
+                                            <p className="text-[11px] text-[var(--ink-soft)] italic">
+                                              No additional team members listed.
+                                            </p>
+                                          ) : (
+                                            <div className="space-y-2">
+                                              {teamMembers.map((member, mIdx) => {
+                                                const mName = pickStr(member?.name) || '—';
+                                                const mEmail = pickStr(member?.email) || '—';
+                                                const mPhone = pickStr(member?.phone) || '—';
+                                                const mRoll = pickStr(member?.rollNumber) || '—';
+                                                const mCollege =
+                                                  pickStr(member?.collegeName, member?.institutionName) ||
+                                                  '—';
+                                                return (
+                                                  <div
+                                                    key={`${reg.id}-member-${mIdx}`}
+                                                    className="rounded-xl border border-[var(--line)] bg-[var(--surface)]/50 p-2.5 space-y-2"
+                                                  >
+                                                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">
+                                                      Member {mIdx + 1}
+                                                    </p>
+                                                    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                                                      <div className="min-w-0 col-span-2">
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                          Name
+                                                        </p>
+                                                        <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                          {mName}
+                                                        </p>
+                                                      </div>
+                                                      <div className="min-w-0 col-span-2">
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                          Email
+                                                        </p>
+                                                        <p className="font-medium text-[var(--ink)] break-all mt-0.5">
+                                                          {mEmail}
+                                                        </p>
+                                                      </div>
+                                                      <div className="min-w-0">
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                          Phone
+                                                        </p>
+                                                        <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                          {mPhone}
+                                                        </p>
+                                                      </div>
+                                                      <div className="min-w-0">
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                          Roll Number
+                                                        </p>
+                                                        <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                          {mRoll}
+                                                        </p>
+                                                      </div>
+                                                      <div className="min-w-0 col-span-2">
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                          College
+                                                        </p>
+                                                        <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                                          {mCollege}
+                                                        </p>
+                                                      </div>
+                                                    </div>
+                                                  </div>
+                                                );
+                                              })}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </>
+                                    ) : (
+                                      <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+                                        <div className="min-w-0">
+                                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                            Phone
+                                          </p>
+                                          <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                            {phone}
+                                          </p>
+                                        </div>
+                                        <div className="min-w-0">
+                                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                            Roll Number
+                                          </p>
+                                          <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                            {rollNumber}
+                                          </p>
+                                        </div>
+                                        <div className="min-w-0">
+                                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                            College
+                                          </p>
+                                          <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                            {collegeName}
+                                          </p>
+                                        </div>
+                                        <div className="min-w-0">
+                                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                            Registered At
+                                          </p>
+                                          <p className="font-medium text-[var(--ink)] break-words mt-0.5">
+                                            {formatRegisteredDate(reg.registeredAt)}
+                                          </p>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Desktop (≥768px): Table Layout */}
+                        <div className="hidden md:block overflow-x-auto rounded-2xl border border-[var(--line)]">
+                          <table className="w-full text-left text-xs">
+                            <thead>
+                              <tr className="border-b border-[var(--line)] bg-[var(--bg)]/50 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                <th className="py-3 px-4">Attendee</th>
+                                <th className="py-3 px-4">Type</th>
+                                <th className="py-3 px-4">Roll No</th>
+                                <th className="py-3 px-4">Email</th>
+                                <th className="py-3 px-4">College</th>
+                                <th className="py-3 px-4">Registered Date</th>
+                                <th className="py-3 px-4">Payment & Status</th>
+                                <th className="py-3 px-3 w-10" aria-label="Expand team" />
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[var(--line)]/50">
+                              {paginatedRegistrations.map((reg) => {
+                                const ext = reg as unknown as {
+                                  participantPhone?: string | null;
+                                  teamName?: string | null;
+                                  team?: { name?: string | null } | null;
+                                  externalParticipant?: { phone?: string | null } | null;
+                                  user?: { phone?: string | null; rollNumber?: string | null } | null;
+                                };
+                                const answers = (reg.formAnswers || {}) as Record<string, unknown>;
+                                const teamLeader = (
+                                  answers.teamLeader && typeof answers.teamLeader === 'object'
+                                    ? answers.teamLeader
+                                    : {}
+                                ) as Record<string, unknown>;
+                                const teamMembers = Array.isArray(answers.teamMembers)
+                                  ? (answers.teamMembers as Array<Record<string, unknown>>)
+                                  : [];
+                                const pickStr = (...vals: unknown[]) => {
+                                  for (const v of vals) {
+                                    if (typeof v === 'string' && v.trim()) return v.trim();
+                                  }
+                                  return null;
+                                };
+
+                                const teamName =
+                                  pickStr(ext.teamName, ext.team?.name, answers.teamName) || null;
+                                const isTeam = Boolean(
+                                  answers.isTeamRegistration ||
+                                    answers.registrationType === 'team' ||
+                                    teamMembers.length > 0 ||
+                                    teamName
+                                );
+
+                                const displayName =
+                                  pickStr(reg.participantName, reg.user?.name, teamLeader.name) ||
+                                  'Anonymous Attendee';
+                                const displayInitials = displayName.slice(0, 2).toUpperCase();
+                                const displayEmail =
+                                  pickStr(reg.participantEmail, reg.user?.email, teamLeader.email) || '—';
+                                const isExternal = reg.participantType === 'EXTERNAL';
+                                const rollNumber =
+                                  pickStr(
+                                    reg.participantRollNumber,
+                                    ext.user?.rollNumber,
+                                    teamLeader.rollNumber
+                                  ) || '—';
+                                const collegeName =
+                                  pickStr(
+                                    reg.participantCollegeName,
+                                    teamLeader.collegeName,
+                                    teamLeader.institutionName
+                                  ) || (isExternal ? 'Guest / External' : 'Campus Student');
+                                const phone =
+                                  pickStr(
+                                    ext.participantPhone,
+                                    ext.user?.phone,
+                                    ext.externalParticipant?.phone,
+                                    answers.phone,
+                                    teamLeader.phone
+                                  ) || '—';
+
+                                const needle = attendeeSearch.trim().toLowerCase();
+                                const doesMemberMatch = (member: Record<string, unknown>) => {
+                                  if (!needle) return false;
+                                  return [
+                                    member?.name,
+                                    member?.email,
+                                    member?.rollNumber,
+                                    member?.phone,
+                                    member?.collegeName,
+                                    member?.institutionName,
+                                  ].some((v) => (typeof v === 'string' ? v : '').toLowerCase().includes(needle));
+                                };
+                                const anyMemberMatched = isTeam && needle.length > 0 && teamMembers.some(doesMemberMatch);
+                                const isExpanded =
+                                  isTeam && (Boolean(expandedDesktopTeamIds[reg.id]) || anyMemberMatched);
+
+                                return (
+                                  <React.Fragment key={reg.id}>
+                                    <tr
+                                      onClick={isTeam ? () => toggleDesktopTeamRow(reg.id) : undefined}
+                                      className={`transition-colors text-[var(--ink)] ${
+                                        isTeam
+                                          ? 'cursor-pointer hover:bg-[var(--primary-soft)]/25'
+                                          : 'hover:bg-[var(--primary-soft)]/10'
+                                      } ${isExpanded ? 'bg-[var(--primary-soft)]/15' : ''}`}
+                                    >
+                                      <td className="py-3 px-4">
+                                        <div className="flex items-center gap-3">
+                                          {reg.user?.avatarUrl ? (
+                                            <img
+                                              src={reg.user.avatarUrl}
+                                              alt={displayName}
+                                              className="w-8 h-8 rounded-full object-cover border border-[var(--line)] shrink-0"
+                                            />
+                                          ) : (
+                                            <div className="w-8 h-8 rounded-xl flex items-center justify-center font-display font-bold text-xs uppercase bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20 shadow-xs shrink-0">
+                                              {displayInitials}
+                                            </div>
+                                          )}
+                                          <div className="min-w-0">
+                                            <span className="font-bold block truncate max-w-[180px]">
+                                              {displayName}
+                                            </span>
+                                            {isTeam && teamName && (
+                                              <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-300 block truncate max-w-[180px]">
+                                                {teamName} ({teamMembers.length + 1})
+                                              </span>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </td>
+                                      <td className="py-3 px-4">
+                                        {isTeam ? (
+                                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/25 whitespace-nowrap">
+                                            Team
+                                          </span>
+                                        ) : (
+                                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 whitespace-nowrap">
+                                            Individual
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="py-3 px-4 font-mono text-[var(--ink)] whitespace-nowrap">
+                                        {rollNumber}
+                                      </td>
+                                      <td className="py-3 px-4 text-[var(--ink-soft)]">{displayEmail}</td>
+                                      <td className="py-3 px-4 text-[var(--ink-soft)]">{collegeName}</td>
+                                      <td className="py-3 px-4 text-[var(--ink-soft)] whitespace-nowrap">
+                                        {formatRegisteredDate(reg.registeredAt)}
+                                      </td>
+                                      <td className="py-3 px-4">
+                                        {reg.isUserDeleted ? (
+                                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap">
+                                            User Deleted (Snapshot)
+                                          </span>
+                                        ) : reg.paymentTransaction ? (
+                                          <div className="space-y-0.5">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20 whitespace-nowrap">
+                                                Paid ₹{Number(reg.paymentTransaction.amount) || 0}
+                                              </span>
+                                              {reg.paymentTransaction.status === 'REFUNDED' && (
+                                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-blue-500/20 text-blue-500 whitespace-nowrap">
+                                                  Refunded
+                                                </span>
+                                              )}
+                                            </div>
+                                            {typeof reg.paymentTransaction.id === 'string' && (
+                                              <div
+                                                className="text-[9px] font-mono text-[var(--ink-soft)] truncate max-w-[120px]"
+                                                title={reg.paymentTransaction.id}
+                                              >
+                                                Txn: {reg.paymentTransaction.id.slice(0, 8)}...
+                                              </div>
+                                            )}
+                                          </div>
+                                        ) : (
+                                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
+                                            Confirmed (Free)
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="py-3 px-3 text-right">
+                                        {isTeam && (
+                                          <button
+                                            type="button"
+                                            aria-expanded={isExpanded}
+                                            aria-label={isExpanded ? 'Collapse team details' : 'Expand team details'}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              toggleDesktopTeamRow(reg.id);
+                                            }}
+                                            className="p-1.5 rounded-lg hover:bg-[var(--primary-soft)] text-[var(--ink-soft)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+                                          >
+                                            <ChevronDown
+                                              className={`w-4 h-4 transition-transform duration-200 ${
+                                                isExpanded ? 'rotate-180 text-[var(--primary)]' : ''
+                                              }`}
+                                            />
+                                          </button>
+                                        )}
+                                      </td>
+                                    </tr>
+
+                                    {isTeam && isExpanded && (
+                                      <tr className="bg-[var(--bg)]/50">
+                                        <td colSpan={8} className="px-6 py-4">
+                                          <div className="space-y-4 animate-in fade-in duration-200">
+                                            {/* Expanded Header: Team Name & Total Member Count */}
+                                            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
+                                              <div className="flex items-center gap-2">
+                                                <Users className="w-4 h-4 text-purple-600 dark:text-purple-300" />
+                                                <span className="font-display text-sm font-bold text-[var(--ink)]">
+                                                  {teamName || 'Team Registration'}
+                                                </span>
+                                              </div>
+                                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20">
+                                                Total Members: {teamMembers.length + 1} (1 Lead + {teamMembers.length} Members)
+                                              </span>
+                                            </div>
+
+                                            {/* Team Lead */}
+                                            <div className="space-y-2">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                                                Team Lead
+                                              </p>
+                                              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3.5 grid grid-cols-5 gap-4">
+                                                <div>
+                                                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">Name</p>
+                                                  <p className="font-semibold text-[var(--ink)] mt-0.5">{displayName}</p>
+                                                </div>
+                                                <div>
+                                                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">Email</p>
+                                                  <p className="font-medium text-[var(--ink)] break-all mt-0.5">{displayEmail}</p>
+                                                </div>
+                                                <div>
+                                                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">Roll No</p>
+                                                  <p className="font-mono text-[var(--ink)] mt-0.5">{rollNumber}</p>
+                                                </div>
+                                                <div>
+                                                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">College</p>
+                                                  <p className="font-medium text-[var(--ink)] mt-0.5">{collegeName}</p>
+                                                </div>
+                                                <div>
+                                                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">Phone</p>
+                                                  <p className="font-medium text-[var(--ink)] mt-0.5">{phone}</p>
+                                                </div>
+                                              </div>
+                                            </div>
+
+                                            {/* Team Members */}
+                                            <div className="space-y-2">
+                                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                Team Members ({teamMembers.length})
+                                              </p>
+                                              {teamMembers.length === 0 ? (
+                                                <p className="text-xs text-[var(--ink-soft)] italic">
+                                                  No additional team members listed.
+                                                </p>
+                                              ) : (
+                                                <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
+                                                  <table className="w-full text-left text-xs">
+                                                    <thead>
+                                                      <tr className="border-b border-[var(--line)] bg-[var(--bg)]/40 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+                                                        <th className="py-2 px-3">Member</th>
+                                                        <th className="py-2 px-3">Name</th>
+                                                        <th className="py-2 px-3">Email</th>
+                                                        <th className="py-2 px-3">Roll No</th>
+                                                        <th className="py-2 px-3">College</th>
+                                                        <th className="py-2 px-3">Phone</th>
+                                                      </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y divide-[var(--line)]/50">
+                                                      {teamMembers.map((member, mIdx) => {
+                                                        const mName = pickStr(member?.name) || '—';
+                                                        const mEmail = pickStr(member?.email) || '—';
+                                                        const mRoll = pickStr(member?.rollNumber) || '—';
+                                                        const mCollege =
+                                                          pickStr(member?.collegeName, member?.institutionName) || '—';
+                                                        const mPhone = pickStr(member?.phone) || '—';
+                                                        const isMatchedMember = doesMemberMatch(member);
+
+                                                        return (
+                                                          <tr
+                                                            key={`${reg.id}-desktop-member-${mIdx}`}
+                                                            className={
+                                                              isMatchedMember
+                                                                ? 'bg-purple-500/10 dark:bg-purple-500/20'
+                                                                : ''
+                                                            }
+                                                          >
+                                                            <td className="py-2 px-3 font-bold text-[var(--primary)] whitespace-nowrap">
+                                                              Member {mIdx + 1}
+                                                            </td>
+                                                            <td className="py-2 px-3 font-semibold text-[var(--ink)]">
+                                                              {mName}
+                                                            </td>
+                                                            <td className="py-2 px-3 text-[var(--ink-soft)]">
+                                                              {mEmail}
+                                                            </td>
+                                                            <td className="py-2 px-3 font-mono text-[var(--ink)] whitespace-nowrap">
+                                                              {mRoll}
+                                                            </td>
+                                                            <td className="py-2 px-3 text-[var(--ink-soft)]">
+                                                              {mCollege}
+                                                            </td>
+                                                            <td className="py-2 px-3 text-[var(--ink-soft)] whitespace-nowrap">
+                                                              {mPhone}
+                                                            </td>
+                                                          </tr>
+                                                        );
+                                                      })}
+                                                    </tbody>
+                                                  </table>
+                                                </div>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    )}
+                                  </React.Fragment>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                    {/* Attendees Pagination (sticky at bottom on mobile) */}
+                    {totalFilteredPages > 1 && (
+                      <div className="sticky bottom-2 z-10 flex items-center justify-between rounded-2xl border border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md px-3.5 py-2.5 shadow-sm md:static md:rounded-none md:border-0 md:border-t md:bg-transparent md:px-0 md:py-0 md:pt-3 md:shadow-none md:backdrop-blur-none">
+                        <span className="text-xs font-medium text-[var(--ink-soft)]">
+                          Page {attendeePage} of {totalFilteredPages}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={attendeePage <= 1}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              shouldScrollAttendeesOnPageChange.current = true;
+                              setAttendeePage((p) => Math.max(1, p - 1));
+                              setExpandedAttendeeId(null);
+                            }}
+                            aria-label="Previous attendees page"
+                            className="p-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--primary-soft)]/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={attendeePage >= totalFilteredPages}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              shouldScrollAttendeesOnPageChange.current = true;
+                              setAttendeePage((p) => p + 1);
+                              setExpandedAttendeeId(null);
+                            }}
+                            aria-label="Next attendees page"
+                            className="p-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--primary-soft)]/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}

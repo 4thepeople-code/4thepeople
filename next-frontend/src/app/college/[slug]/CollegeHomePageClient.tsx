@@ -290,7 +290,6 @@ export function CollegeHomePageClient({ slug }: CollegeHomePageClientProps) {
           categories={categories}
           clubs={clubs}
           clubsLoading={clubsLoading}
-          onOpenModal={(ev) => setSelectedEvent(ev)}
         />
 
         {/* 3. Category Running Marquee */}
@@ -467,7 +466,6 @@ export function CollegeHomePageClient({ slug }: CollegeHomePageClientProps) {
                       key={ev.id}
                       event={ev}
                       href={`/college/${slug}/events/${ev.id}`}
-                      onOpenModal={(e) => setSelectedEvent(e)}
                     />
                   ))}
                 </div>
@@ -572,10 +570,6 @@ export function CollegeHomePageClient({ slug }: CollegeHomePageClientProps) {
 
                     <Link
                       href={`/college/${slug}/events/${spotlightEvent.id}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setSelectedEvent(spotlightEvent);
-                      }}
                       className="mt-8 inline-flex min-h-14 items-center justify-center rounded-2xl bg-[var(--accent-primary)] px-8 py-3 text-xl font-bold text-[var(--text-primary)] transition-transform hover:-translate-y-0.5 shadow-brutal-md"
                     >
                       Grab your spot

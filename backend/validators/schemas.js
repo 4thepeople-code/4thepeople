@@ -142,6 +142,7 @@ const attendeeQuery = z.object({
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
   participantType: z.enum(['STUDENT', 'EXTERNAL']).optional(),
+  search: z.string().trim().max(200).optional(),
 });
 
 // External participant OTP and registration schemas (Phase 3)

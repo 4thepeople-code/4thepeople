@@ -609,7 +609,6 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
                       key={ev.id}
                       event={ev}
                       href={`/college/${slug}/events/${ev.id}`}
-                      onOpenModal={(e) => setSelectedEventModal(e)}
                     />
                   ))}
                 </div>

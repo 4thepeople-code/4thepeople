@@ -12,7 +12,6 @@ import {
   Building2,
   LayoutDashboard,
   LogOut,
-  Sparkles,
   Menu,
   X,
   User as UserIcon,
@@ -35,11 +34,12 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // Computes path depending on whether user is on a direct /college/[slug] path or subdomain
   const getCanonicalPath = (subPath: string) => {
     if (pathname.startsWith(`/college/${slug}`)) {
-      return `/college/${slug}${subPath}`;
+      return subPath === '/' ? `/college/${slug}` : `/college/${slug}${subPath}`;
     }
     return subPath;
   };
@@ -69,11 +69,12 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
   };
 
   const handleLogout = async () => {
+    setIsLoggingOut(true);
     try {
       await logout();
-      router.push(loginHref);
+      window.location.assign(loginHref);
     } catch {
-      router.push(publicHref);
+      window.location.assign(publicHref);
     }
   };
 
@@ -103,6 +104,19 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
           <div className="w-10 h-10 border-2 border-[var(--primary)] border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">
             College Administrator detected. Redirecting to Admin Command Center...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (isLoggingOut) {
+    return (
+      <div className="dashboard-scope manager-dashboard-scope min-h-screen flex items-center justify-center bg-[var(--bg)] text-[var(--ink)]">
+        <div className="text-center space-y-3">
+          <div className="w-10 h-10 border-2 border-[var(--primary)] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-bold uppercase tracking-wider text-[var(--ink-soft)]">
+            Signing out...
           </p>
         </div>
       </div>
@@ -182,20 +196,20 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
               </>
             ) : (
               <>
-                <Link
+                <a
                   href={`${loginHref}?returnUrl=${encodeURIComponent(pathname)}`}
                   className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-semibold text-xs tracking-wide shadow-sm hover:bg-[var(--primary-strong)] transition-colors"
                 >
                   <LogIn className="w-4 h-4" />
                   <span>Manager Portal Login</span>
-                </Link>
+                </a>
 
-                <Link
+                <a
                   href={publicHref}
                   className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--primary)] text-xs font-semibold tracking-wide transition-colors"
                 >
                   <span>Return to Public Directory</span>
-                </Link>
+                </a>
               </>
             )}
           </div>
@@ -324,7 +338,7 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
       <div className="flex items-center justify-between gap-2 px-1">
         <Link
           href={publicHref}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-[var(--ink-soft)] hover:bg-[var(--primary-soft)]/60 hover:text-[var(--ink)] transition-colors"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--primary)]/25 bg-[var(--primary-soft)] px-3 text-xs font-bold text-[var(--primary)] shadow-xs hover:bg-[var(--primary)] hover:text-[var(--on-primary)] transition-all"
           title="Public Campus Directory"
         >
           <ExternalLink className="h-3.5 w-3.5" />
@@ -363,49 +377,54 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top Sticky Header */}
           <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--bg)]/90 backdrop-blur-md">
-            <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
-              {/* Mobile hamburger */}
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                aria-label="Open menu"
-                aria-expanded={mobileMenuOpen}
-                aria-controls="dashboard-drawer"
-                className="grid h-11 w-11 place-items-center rounded-xl border border-[var(--line)] text-[var(--ink)] transition-colors hover:bg-[var(--primary-soft)]/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--primary)] md:hidden motion-reduce:transition-none"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-
+            <div className="mx-auto flex h-14 md:h-16 max-w-7xl items-center justify-between gap-2 md:gap-3 px-3 sm:px-6 lg:px-8">
               <div className="min-w-0 flex-1 flex items-center gap-2">
-                <Link href={dashboardHref} className="flex md:hidden items-center gap-2 shrink-0 mr-1">
-                  <BrandLogo size="sm" />
+                {/* Mobile hamburger */}
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Open menu"
+                  aria-expanded={mobileMenuOpen}
+                  aria-controls="dashboard-drawer"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--line)] text-[var(--ink)] transition-colors hover:bg-[var(--primary-soft)]/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--primary)] md:hidden motion-reduce:transition-none"
+                >
+                  <Menu className="h-4 w-4" />
+                </button>
+
+                <Link href={dashboardHref} className="flex md:hidden items-center gap-2 shrink-0">
+                  <BrandLogo size="sm" className="shrink-0" />
                   {collegeLogoUrl && (
-                    <img
-                      src={collegeLogoUrl}
-                      alt="Logo"
-                      className="h-7 w-7 rounded-full object-contain bg-white border border-[var(--line)] p-0.5"
-                    />
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="h-5 w-px bg-[var(--line)] shrink-0"
+                      />
+                      <img
+                        src={collegeLogoUrl}
+                        alt="Logo"
+                        className="h-7 w-7 rounded-full object-contain bg-white border border-[var(--line)] p-0.5 shrink-0"
+                      />
+                    </>
                   )}
                 </Link>
-                <span className="truncate font-display text-base font-bold text-[var(--ink)] sm:text-lg">
+                <span className="hidden sm:inline truncate font-display text-base font-bold text-[var(--ink)] md:text-lg">
                   {slug ? slug.toUpperCase() : 'CAMPUS'}
                 </span>
-                <span className="text-[var(--line)] font-normal">/</span>
-                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-soft)] truncate">
+                <span className="hidden sm:inline text-[var(--line)] font-normal">/</span>
+                <span className="hidden sm:inline text-xs font-semibold uppercase tracking-wider text-[var(--ink-soft)] truncate">
                   {getBreadcrumb()}
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <Link
                   href={
                     myClubs.length > 0
                       ? `/college/${slug}/manager/clubs/${myClubs[0].id}/events/create`
                       : clubsHref
                   }
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold tracking-wide transition-colors bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-strong)] shadow-xs"
+                  className="inline-flex min-h-9 sm:min-h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 sm:px-4 text-[11px] sm:text-xs font-bold tracking-wide transition-colors bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-strong)] shadow-xs whitespace-nowrap"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
                   <span>Create event</span>
                 </Link>
 
@@ -413,7 +432,7 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
                   type="button"
                   onClick={toggleTheme}
                   aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                  className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--line)] text-[var(--ink-soft)] hover:bg-[var(--primary-soft)]/60 hover:text-[var(--ink)] transition-colors"
+                  className="grid h-9 w-9 sm:h-10 sm:w-10 shrink-0 place-items-center rounded-xl border border-[var(--line)] text-[var(--ink-soft)] hover:bg-[var(--primary-soft)]/60 hover:text-[var(--ink)] transition-colors"
                   title="Toggle Theme"
                 >
                   {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}

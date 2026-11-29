@@ -389,17 +389,66 @@ export async function fetchEventAttendees(
   eventId: string,
   page = 1,
   limit = 20,
-  participantType = 'ALL'
+  participantType = 'ALL',
+  search = ''
 ): Promise<EventAttendeesResponse> {
   const typeParam =
     participantType && participantType !== 'ALL'
       ? `&participantType=${encodeURIComponent(participantType)}`
       : '';
+  const searchParam = search.trim()
+    ? `&search=${encodeURIComponent(search.trim())}`
+    : '';
   const response = await apiClient.get(
-    `/manager/clubs/${clubId}/events/${eventId}/registrations?page=${page}&limit=${limit}${typeParam}`
+    `/manager/clubs/${clubId}/events/${eventId}/registrations?page=${page}&limit=${limit}${typeParam}${searchParam}`
   );
   const res = response.data;
   return (res?.data || res) as EventAttendeesResponse;
+}
+
+export async function fetchAllEventAttendees(
+  clubId: string,
+  eventId: string,
+  participantType = 'ALL'
+): Promise<EventAttendeesResponse> {
+  const firstPage = await fetchEventAttendees(clubId, eventId, 1, 100, participantType);
+  const totalPages = firstPage?.totalPages || 1;
+  if (totalPages <= 1) {
+    return firstPage;
+  }
+
+  const remainingPages = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, idx) =>
+      fetchEventAttendees(clubId, eventId, idx + 2, 100, participantType)
+    )
+  );
+
+  const allRegistrations = [
+    ...(firstPage.registrations || []),
+    ...remainingPages.flatMap((p) => p?.registrations || []),
+  ];
+
+  return {
+    ...firstPage,
+    page: 1,
+    limit: allRegistrations.length || 100,
+    totalPages: 1,
+    registrations: allRegistrations,
+  };
+}
+
+export function useAllEventAttendeesQuery(
+  slug: string,
+  clubId: string,
+  eventId: string,
+  participantType = 'ALL',
+  enabled = true
+) {
+  return useQuery({
+    queryKey: [...queryKeys.tenant(slug).manager.attendees(clubId, eventId, 1, participantType, ''), 'all'] as const,
+    queryFn: () => fetchAllEventAttendees(clubId, eventId, participantType),
+    enabled: !!slug && !!clubId && !!eventId && enabled,
+  });
 }
 
 export function useEventAttendeesQuery(
@@ -409,11 +458,12 @@ export function useEventAttendeesQuery(
   page = 1,
   limit = 20,
   participantType = 'ALL',
+  search = '',
   enabled = true
 ) {
   return useQuery({
-    queryKey: queryKeys.tenant(slug).manager.attendees(clubId, eventId, page, participantType),
-    queryFn: () => fetchEventAttendees(clubId, eventId, page, limit, participantType),
+    queryKey: queryKeys.tenant(slug).manager.attendees(clubId, eventId, page, participantType, search),
+    queryFn: () => fetchEventAttendees(clubId, eventId, page, limit, participantType, search),
     enabled: !!slug && !!clubId && !!eventId && enabled,
   });
 }

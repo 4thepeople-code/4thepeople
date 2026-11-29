@@ -145,7 +145,6 @@ export function EventsListPageClient({ slug, collegeName }: EventsListPageClient
                   key={ev.id}
                   event={ev}
                   href={`/college/${slug}/events/${ev.id}`}
-                  onOpenModal={(e) => setSelectedEvent(e)}
                 />
               ))}
             </div>

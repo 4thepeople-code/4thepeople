@@ -13,9 +13,9 @@ const SIZES = {
     textWrapper: 'text-[8px] leading-[0.85] tracking-tight font-extrabold',
   },
   md: {
-    container: 'gap-1.5',
-    number: 'text-2xl font-extrabold leading-none',
-    textWrapper: 'text-[9px] leading-[0.85] tracking-tight font-extrabold',
+    container: 'gap-2',
+    number: 'text-[32px] font-extrabold leading-none',
+    textWrapper: 'text-[11px] leading-[0.88] tracking-tight font-extrabold',
   },
   lg: {
     container: 'gap-2',

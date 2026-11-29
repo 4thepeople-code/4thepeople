@@ -413,7 +413,6 @@ export function ClubDetailPageClient({ slug, clubId }: ClubDetailPageClientProps
                             key={ev.id}
                             event={ev}
                             href={`/college/${slug}/events/${ev.id}`}
-                            onOpenModal={(e) => setSelectedEvent(e)}
                           />
                         ))}
                       </div>
@@ -449,7 +448,6 @@ export function ClubDetailPageClient({ slug, clubId }: ClubDetailPageClientProps
                             key={ev.id}
                             event={ev}
                             href={`/college/${slug}/events/${ev.id}`}
-                            onOpenModal={(e) => setSelectedEvent(e)}
                           />
                         ))}
                       </div>

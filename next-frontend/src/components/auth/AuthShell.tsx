@@ -78,11 +78,13 @@ export function AuthShell({
   children,
 }: AuthShellProps) {
   const formWidthClass = maxWidth === 'lg' ? 'max-w-[440px]' : 'max-w-[390px]';
+  const backLinkClass =
+    'inline-flex items-center gap-2 rounded-full border border-[#4f46e8]/25 dark:border-[#8183ff]/30 bg-[#ececfd] dark:bg-[#6366f1]/15 px-4 py-2 text-sm font-bold text-[#4f46e8] dark:text-[#8183ff] shadow-xs hover:bg-[#4f46e8] hover:text-white dark:hover:bg-[#6366f1] dark:hover:text-white transition-all';
 
   return (
-    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 font-sans antialiased bg-[#faf7f2] dark:bg-[#0d0f14] text-[#16181d] dark:text-[#f2f3f7]">
+    <div className="h-[100dvh] overflow-hidden md:h-auto md:min-h-screen md:overflow-visible w-full grid grid-cols-1 lg:grid-cols-12 font-sans antialiased bg-[#faf7f2] dark:bg-[#0d0f14] text-[#16181d] dark:text-[#f2f3f7]">
       {/* LEFT PANEL: 4thepeople Reference Palette (Warm Cream + Subtle Grid + Soft Indigo/Peach Glow) */}
-      <aside className="hidden lg:flex lg:col-span-7 relative flex-col justify-between bg-[#faf7f2] dark:bg-[#0d0f14] text-[#16181d] dark:text-[#f2f3f7] p-10 xl:p-14 overflow-hidden select-none">
+      <aside className="hidden lg:flex lg:col-span-7 lg:sticky lg:top-0 lg:h-screen relative flex-col justify-between bg-[#faf7f2] dark:bg-[#0d0f14] text-[#16181d] dark:text-[#f2f3f7] p-10 xl:p-14 overflow-hidden select-none">
         {/* Subtle grid & soft ambient gradients matching 4thepeople-ui.vercel.app */}
         <div
           aria-hidden="true"
@@ -108,9 +110,9 @@ export function AuthShell({
           {backHref && (
             <Link
               href={backHref}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4b5060] dark:text-[#a7acbb] hover:text-[#4f46e8] dark:hover:text-[#8183ff] transition-colors"
+              className={backLinkClass}
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-4 h-4 shrink-0" />
               <span>{backLabel}</span>
             </Link>
           )}
@@ -181,60 +183,78 @@ export function AuthShell({
       </aside>
 
       {/* RIGHT PANEL: Clean White Sign-In Surface */}
-      <main className="lg:col-span-5 flex flex-col justify-center px-6 py-10 sm:px-10 bg-white dark:bg-[#14171f] lg:border-l lg:border-[#16181d]/10 lg:dark:border-white/10">
-        <div className={`w-full ${formWidthClass} mx-auto space-y-6`}>
-          {/* Mobile Back Link */}
+      <main className="h-[100dvh] overflow-hidden md:h-auto md:overflow-visible lg:col-span-5 flex flex-col justify-between md:justify-center px-4 py-3 sm:px-6 md:px-10 md:py-10 bg-white dark:bg-[#14171f] lg:border-l lg:border-[#16181d]/10 lg:dark:border-white/10">
+        {/* Mobile Top Bar */}
+        <div className="md:hidden flex items-center justify-between gap-2 pb-2 border-b border-[#16181d]/10 dark:border-white/10 shrink-0">
+          <div className="flex items-center gap-2 text-[10px] font-bold tracking-[0.16em] uppercase text-[#4f46e8] dark:text-[#8183ff] min-w-0 truncate">
+            <span className="font-mono shrink-0">{sectionIndex}</span>
+            <span className="w-4 h-px bg-[#4f46e8]/30 dark:bg-[#8183ff]/30 shrink-0" />
+            <span className="truncate">{sectionLabel}</span>
+          </div>
           {backHref && (
-            <div className="lg:hidden">
+            <Link
+              href={backHref}
+              className="inline-flex items-center gap-1 rounded-full border border-[#4f46e8]/25 dark:border-[#8183ff]/30 bg-[#ececfd] dark:bg-[#6366f1]/15 px-2.5 py-1 text-[11px] font-bold text-[#4f46e8] dark:text-[#8183ff] shrink-0 whitespace-nowrap"
+            >
+              <ArrowLeft className="w-3 h-3 shrink-0" />
+              <span>Portal</span>
+            </Link>
+          )}
+        </div>
+
+        <div className={`w-full ${formWidthClass} mx-auto flex-1 min-h-0 flex flex-col justify-center md:block space-y-3 md:space-y-6 py-1 md:py-0`}>
+          {/* Tablet Back Link (sm..md where aside is still hidden) */}
+          {backHref && (
+            <div className="hidden md:block lg:hidden">
               <Link
                 href={backHref}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4b5060] dark:text-[#a7acbb] hover:text-[#4f46e8] dark:hover:text-[#8183ff] transition-colors"
+                className={backLinkClass}
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-4 h-4 shrink-0" />
                 <span>{backLabel}</span>
               </Link>
             </div>
           )}
 
           {/* Brand & Heading: [4thepeople Logo] [LBRCE Logo] */}
-          <div className="text-center space-y-3">
-            <div className="inline-flex items-center justify-center gap-3">
-              <BrandLogo size="md" variant="dark" />
+          <div className="text-center space-y-1.5 md:space-y-3 shrink-0">
+            <div className="inline-flex items-center justify-center gap-2.5 md:gap-3">
+              <BrandLogo size="md" variant="dark" className="shrink-0" />
               <span
                 aria-hidden="true"
-                className="h-6 w-px bg-[#16181d]/15 dark:bg-white/15 shrink-0"
+                className="h-8 md:h-9 w-px bg-[#16181d]/15 dark:bg-white/15 shrink-0"
               />
               <img
                 src={LBRCE_LOGO_URL}
                 alt="Lakireddy Bali Reddy College of Engineering (LBRCE) Logo"
-                className="h-9 w-auto sm:h-10 object-contain shrink-0"
+                className="h-9 w-auto md:h-10 object-contain shrink-0"
               />
             </div>
 
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#4f46e8]/15 dark:border-[#8183ff]/25 bg-[#ececfd] dark:bg-[#6366f1]/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#4f46e8] dark:text-[#8183ff]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#4f46e8]/15 dark:border-[#8183ff]/25 bg-[#ececfd] dark:bg-[#6366f1]/15 px-2.5 py-0.5 md:px-3 md:py-1 text-[9px] md:text-[10px] font-bold uppercase tracking-[0.14em] text-[#4f46e8] dark:text-[#8183ff]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#4f46e8] dark:bg-[#8183ff]" />
                 <span>{badgeLabel}</span>
               </span>
             </div>
 
-            <div className="space-y-1">
-              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#16181d] dark:text-[#f2f3f7]">
+            <div className="space-y-0.5 md:space-y-1">
+              <h1 className="font-display text-xl sm:text-2xl md:text-[28px] font-bold tracking-tight text-[#16181d] dark:text-[#f2f3f7]">
                 {title}
               </h1>
-              <p className="text-xs sm:text-[13px] text-[#4b5060] dark:text-[#a7acbb] leading-relaxed">
+              <p className="text-[11px] md:text-[13px] text-[#4b5060] dark:text-[#a7acbb] leading-snug md:leading-relaxed">
                 {subtitle}
               </p>
             </div>
           </div>
 
-          {/* Form Content */}
-          <div>{children}</div>
+          {/* Form Content (scrolls internally on mobile only if keyboard/content overflows) */}
+          <div className="min-h-0 overflow-y-auto md:overflow-visible pr-0.5 md:pr-0">{children}</div>
 
           {/* Portal Switcher / Footer */}
-          {footer && <div className="pt-1">{footer}</div>}
+          {footer && <div className="pt-0.5 md:pt-1 shrink-0">{footer}</div>}
 
-          {belowCard && <div className="text-center">{belowCard}</div>}
+          {belowCard && <div className="text-center shrink-0">{belowCard}</div>}
         </div>
       </main>
     </div>

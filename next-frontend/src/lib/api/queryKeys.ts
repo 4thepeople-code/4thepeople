@@ -57,8 +57,8 @@ export const queryKeys = {
       clubDashboard: (clubId: string) => ['tenant', slug, 'manager', 'club', clubId, 'dashboard'] as const,
       clubEvents: (clubId: string) => ['tenant', slug, 'manager', 'club', clubId, 'events'] as const,
       profile: () => ['tenant', slug, 'manager', 'profile'] as const,
-      attendees: (clubId: string, eventId: string, page = 1, participantType = 'ALL') =>
-        ['tenant', slug, 'manager', 'club', clubId, 'event', eventId, 'attendees', page, participantType] as const,
+      attendees: (clubId: string, eventId: string, page = 1, participantType = 'ALL', search = '') =>
+        ['tenant', slug, 'manager', 'club', clubId, 'event', eventId, 'attendees', page, participantType, search] as const,
     },
 
     certificates: {
