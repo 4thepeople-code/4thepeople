@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Clock, MapPin, ArrowUpRight } from 'lucide-react';
+import { Clock, MapPin, ArrowUpRight, Camera } from 'lucide-react';
 import type { Event } from '@/types/models';
 import { getEventCoverImage } from '@/lib/utils/eventCovers';
 
@@ -52,6 +52,8 @@ export function CollegeEventCard({ event, href, variant = 'card', onOpenModal }:
 
   const isOngoing = event.status === 'ONGOING';
   const isUpcoming = event.status === 'UPCOMING';
+  const isCompleted = event.status === 'COMPLETED';
+  const galleryCount = Array.isArray(event.gallery) ? event.gallery.length : 0;
   const fewSeats =
     isUpcoming &&
     typeof event.capacity === 'number' &&
@@ -71,10 +73,20 @@ export function CollegeEventCard({ event, href, variant = 'card', onOpenModal }:
     <span className="inline-flex items-center rounded-full bg-[var(--accent-strong)] px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
       UPCOMING
     </span>
+  ) : isCompleted ? (
+    <span className="inline-flex items-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-inverse)] px-2.5 py-1 text-[11px] font-bold text-[var(--text-inverse)] shadow-sm">
+      COMPLETED
+    </span>
   ) : null;
 
   const attendees = typeof event.registeredCount === 'number' ? event.registeredCount : 0;
-  const attendeesText = attendees <= 0 ? 'Be the first to RSVP' : `${attendees} ${attendees === 1 ? 'student' : 'students'} going`;
+  const attendeesText = isCompleted
+    ? attendees <= 0
+      ? 'Concluded'
+      : `${attendees} ${attendees === 1 ? 'student' : 'students'} attended`
+    : attendees <= 0
+      ? 'Be the first to RSVP'
+      : `${attendees} ${attendees === 1 ? 'student' : 'students'} going`;
 
   const handleCardClick = (e: React.MouseEvent) => {
     if (onOpenModal) {
@@ -113,6 +125,14 @@ export function CollegeEventCard({ event, href, variant = 'card', onOpenModal }:
         </div>
 
         {statusBadge && <div className="absolute left-2 top-2 z-10">{statusBadge}</div>}
+        {galleryCount > 0 && (
+          <div className="absolute left-2 bottom-2 z-10">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-inverse)]/90 backdrop-blur-sm px-2.5 py-1 text-[11px] font-bold text-[var(--text-inverse)] shadow-sm">
+              <Camera className="h-3.5 w-3.5 text-white" aria-hidden="true" />
+              <span>{galleryCount} {galleryCount === 1 ? 'photo' : 'photos'}</span>
+            </span>
+          </div>
+        )}
         {dateBadge && (
           <div className="absolute right-2 top-2 z-10">
             <span className="inline-flex items-center rounded-full bg-[var(--surface-inverse)] px-3 py-1 text-[11px] font-bold text-[var(--text-inverse)]">
@@ -140,7 +160,7 @@ export function CollegeEventCard({ event, href, variant = 'card', onOpenModal }:
               }}
               className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-brutal-xs transition-all hover:opacity-95 hover:shadow-brutal-sm active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
             >
-              <span>View Details & RSVP</span>
+              <span>{isCompleted ? 'View Event & Gallery' : 'View Details & RSVP'}</span>
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -183,6 +203,14 @@ export function CollegeEventCard({ event, href, variant = 'card', onOpenModal }:
         <div aria-hidden="true" className="absolute inset-0 bg-black/15 group-hover:bg-black/5 transition-colors" />
 
         {statusBadge && <div className="absolute left-2.5 top-2.5 z-10">{statusBadge}</div>}
+        {galleryCount > 0 && (
+          <div className="absolute left-2.5 bottom-2.5 z-10">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-card)]/90 backdrop-blur-sm px-2.5 py-1 text-[11px] font-bold text-[var(--text-primary)] shadow-sm">
+              <Camera className="h-3.5 w-3.5 text-[var(--accent-strong)]" aria-hidden="true" />
+              <span>{galleryCount} {galleryCount === 1 ? 'photo' : 'photos'}</span>
+            </span>
+          </div>
+        )}
         {dateBadge && (
           <div className="absolute right-2.5 top-2.5 z-10">
             <span className="inline-flex items-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-inverse)]/90 backdrop-blur-sm px-2.5 py-1 text-[11px] font-bold text-[var(--text-inverse)] shadow-sm">
@@ -229,7 +257,7 @@ export function CollegeEventCard({ event, href, variant = 'card', onOpenModal }:
             }}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-brutal-xs transition-all hover:opacity-95 hover:shadow-brutal-sm active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
           >
-            <span>View Details & RSVP</span>
+            <span>{isCompleted ? 'View Event & Gallery' : 'View Details & RSVP'}</span>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>

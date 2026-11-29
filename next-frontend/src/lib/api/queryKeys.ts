@@ -64,6 +64,8 @@ export const queryKeys = {
     certificates: {
       all: ['tenant', slug, 'certificates'] as const,
       myCertificates: () => ['tenant', slug, 'certificates', 'mine'] as const,
+      myEventCertificate: (eventId: string) =>
+        ['tenant', slug, 'certificates', 'event', eventId, 'mine'] as const,
       eventCertificates: (eventId: string, page = 1, status = 'ALL', search = '') =>
         ['tenant', slug, 'certificates', 'event', eventId, page, status, search] as const,
       eligibleStudents: (eventId: string) =>

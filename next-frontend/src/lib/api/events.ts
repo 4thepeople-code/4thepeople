@@ -45,6 +45,35 @@ export async function fetchClubUpcomingEvents(clubId: string): Promise<Event[]> 
 }
 
 /**
+ * Fetches all past / completed events for the current college tenant.
+ */
+export async function fetchPastEvents(): Promise<Event[]> {
+  const response = await apiClient.get('/events/past');
+  const res = response.data;
+  if (Array.isArray(res)) return res as Event[];
+  if (res && typeof res === 'object') {
+    const obj = res as Record<string, unknown>;
+    if (obj.data && typeof obj.data === 'object') {
+      const nested = obj.data as Record<string, unknown>;
+      if (Array.isArray(nested.events)) return nested.events as Event[];
+    }
+    if (Array.isArray(obj.events)) return obj.events as Event[];
+  }
+  return [];
+}
+
+/**
+ * Query hook for all past / completed tenant events scoped to slug.
+ */
+export function usePastEvents(slug: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.tenant(slug).events.past(),
+    queryFn: fetchPastEvents,
+    enabled: !!slug && enabled,
+  });
+}
+
+/**
  * Fetches past events for a specific club.
  */
 export async function fetchClubPastEvents(clubId: string): Promise<Event[]> {
@@ -329,6 +358,45 @@ export function useMyCertificatesQuery(slug: string, enabled = true) {
     queryFn: () => fetchMyCertificates(),
     enabled: !!slug && enabled,
   });
+}
+
+/**
+ * Fetches the logged-in student's issued certificate for a specific event.
+ */
+export async function fetchMyEventCertificate(eventId: string): Promise<EventCertificate | null> {
+  try {
+    const response = await apiClient.get(`/certificates/events/${eventId}/my`);
+    const data = response.data?.data ?? response.data;
+    return data || null;
+  } catch {
+    return null;
+  }
+}
+
+export function useMyEventCertificateQuery(slug: string, eventId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.tenant(slug).certificates.myEventCertificate(eventId),
+    queryFn: () => fetchMyEventCertificate(eventId),
+    enabled: !!slug && !!eventId && enabled,
+  });
+}
+
+/**
+ * Downloads a certificate PDF file using authenticated apiClient and prompts browser save.
+ */
+export async function downloadCertificateFile(certificateId: string, filename = 'certificate.pdf'): Promise<void> {
+  const response = await apiClient.get(`/certificates/${certificateId}/download`, {
+    responseType: 'blob',
+  });
+  const blob = new Blob([response.data], { type: 'application/pdf' });
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.URL.revokeObjectURL(url);
 }
 
 /**

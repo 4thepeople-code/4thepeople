@@ -25,6 +25,9 @@ certificateRouter.get('/verify/:certificateNumber', certificateController.verify
 // Student self-service: list my certificates for current college
 certificateRouter.get('/my', authenticateToken, certificateController.getMyCertificates);
 
+// Student self-service: get my certificate for a specific event
+certificateRouter.get('/events/:eventId/my', authenticateToken, certificateController.getMyEventCertificate);
+
 // Student self-service: download certificate PDF
 certificateRouter.get('/:certificateId/download', authenticateToken, certificateController.downloadStudentCertificate);
 

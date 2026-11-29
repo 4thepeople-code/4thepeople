@@ -12,6 +12,7 @@ const {
   listUpcomingEvents,
   listPastEvents,
   listAllUpcomingEvents,
+  listAllPastEvents,
   getPublicEvent,
   discoverPublicEvents,
   getPublicEventById,
@@ -22,6 +23,7 @@ const { clubParams, departmentParams, clubEventParams, eventParams } = require('
 // These routes are intentionally public: do not add authentication middleware.
 router.get('/events', discoverPublicEvents);
 router.get('/events/upcoming', listAllUpcomingEvents);
+router.get('/events/past', listAllPastEvents);
 router.get(['/events/:eventId', '/public/events/:eventId'], validate({ params: eventParams }), getPublicEventById);
 router.get('/clubs', listPublicClubs);
 router.get('/departments', listDepartments);

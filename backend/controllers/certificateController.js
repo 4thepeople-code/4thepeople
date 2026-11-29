@@ -402,6 +402,40 @@ exports.getMyCertificates = asyncHandler(async (req, res) => {
 });
 
 /**
+ * GET /certificates/events/:eventId/my
+ * Fetches the logged-in student's issued certificate for a specific event.
+ */
+exports.getMyEventCertificate = asyncHandler(async (req, res) => {
+  if (!req.user || !req.user.id) {
+    throw new AppError('Authentication required', 401);
+  }
+
+  const { eventId } = req.params;
+  validateUUID(eventId, 'event ID');
+
+  const collegeId = req.collegeId || req.user?.collegeId;
+  if (!collegeId) {
+    throw new AppError('College tenant context missing', 400);
+  }
+
+  const cert = await withTenant(collegeId, async (tx) => {
+    return tx.eventCertificate.findFirst({
+      where: {
+        collegeId,
+        userId: req.user.id,
+        eventId,
+        status: 'ISSUED',
+      },
+    });
+  });
+
+  res.status(200).json({
+    success: true,
+    data: cert || null,
+  });
+});
+
+/**
  * GET /certificates/:certificateId/download
  */
 exports.downloadStudentCertificate = asyncHandler(async (req, res) => {

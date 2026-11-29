@@ -890,6 +890,74 @@ exports.listAllUpcomingEvents = asyncHandler(async (req, res) => {
 });
 
 /**
+ * GET /events/past
+ * Public endpoint to list all completed / past events for the current college,
+ * or across active colleges if accessed from the public platform root.
+ */
+exports.listAllPastEvents = asyncHandler(async (req, res) => {
+  const events = await withTenant(req.collegeId || null, async (tx) => {
+    const where = {
+      status: 'COMPLETED',
+      ...(req.collegeId
+        ? { collegeId: req.collegeId }
+        : { visibility: 'PUBLIC', cancelledAt: null }),
+    };
+
+    const list = await tx.eventsWithStatus.findMany({
+      where,
+      orderBy: { startAt: 'desc' },
+    });
+
+    const clubIds = [...new Set(list.map((e) => e.clubId))];
+    const collegeIds = [...new Set(list.map((e) => e.collegeId))];
+    const eventIds = list.map((e) => e.id);
+
+    const [clubs, colleges, galleries] = await Promise.all([
+      clubIds.length > 0
+        ? tx.club.findMany({
+            where: { id: { in: clubIds } },
+            select: { id: true, name: true, description: true, clubType: true, logoUrl: true, coverImageUrl: true },
+          })
+        : [],
+      collegeIds.length > 0
+        ? tx.college.findMany({
+            where: { id: { in: collegeIds }, isActive: true },
+            select: { id: true, name: true, slug: true, city: true, state: true },
+          })
+        : [],
+      eventIds.length > 0
+        ? tx.eventGalleryImage.findMany({
+            where: { eventId: { in: eventIds } },
+            orderBy: { position: 'asc' },
+            select: { id: true, eventId: true, imageUrl: true, imagePublicId: true, position: true },
+          })
+        : [],
+    ]);
+
+    const clubMap = new Map(clubs.map((c) => [c.id, c]));
+    const collegeMap = new Map(colleges.map((c) => [c.id, c]));
+    const galleryMap = new Map();
+    for (const img of galleries) {
+      if (!galleryMap.has(img.eventId)) galleryMap.set(img.eventId, []);
+      galleryMap.get(img.eventId).push(img);
+    }
+
+    return list.map((e) => {
+      const club = clubMap.get(e.clubId);
+      const college = collegeMap.get(e.collegeId);
+      const gallery = galleryMap.get(e.id) || [];
+      return {
+        ...serializeEvent({ ...e, club }, gallery),
+        club: club || null,
+        college: college ? { id: college.id, name: college.name, slug: college.slug, city: college.city, state: college.state } : null,
+      };
+    });
+  }, { isPublic: true });
+
+  res.status(200).json({ success: true, events });
+});
+
+/**
  * GET /clubs/:clubId/events/:eventId
  * Public endpoint to get details of a specific event.
  */

@@ -11,6 +11,8 @@ import {
   useCancelRegistrationMutation,
   useExternalRegistrationStatus,
   useCancelExternalMutation,
+  useMyEventCertificateQuery,
+  downloadCertificateFile,
 } from '@/lib/api/events';
 import { getStoredExternalToken, clearStoredExternalToken } from '@/lib/auth/tokenStorage';
 import { ExternalGuestRegistrationDialog } from '@/components/public/ExternalGuestRegistrationDialog';
@@ -34,6 +36,9 @@ import {
   CreditCard,
   Globe,
   Users,
+  Award,
+  Download,
+  Camera,
 } from 'lucide-react';
 import { launchPaymentCheckout } from '@/lib/payment/paymentSdk';
 import {
@@ -91,8 +96,47 @@ export function EventDetailPageClient({ slug, eventId, clubId: propClubId }: Eve
   const { user } = useAuth();
 
   // Queries
-  const { data: upcomingEvents = [], isLoading, isError, error, refetch } = useUpcomingEvents(slug);
-  const { data: directEvent } = usePublicEventById(eventId, !upcomingEvents.some((e) => e.id === eventId));
+  const {
+    data: directEvent,
+    isLoading: isDirectLoading,
+    isError: isDirectError,
+    error: directError,
+    refetch: refetchDirect,
+  } = usePublicEventById(eventId, true);
+  const {
+    data: upcomingEvents = [],
+    isLoading: isUpcomingLoading,
+    isError: isUpcomingError,
+    error: upcomingError,
+    refetch: refetchUpcoming,
+  } = useUpcomingEvents(slug);
+
+  const event = directEvent || upcomingEvents.find((e) => e.id === eventId);
+  const isLoading = (isDirectLoading || isUpcomingLoading) && !event;
+  const isError = (isDirectError || isUpcomingError) && !event;
+  const error = directError || upcomingError;
+  const refetch = () => {
+    refetchDirect();
+    refetchUpcoming();
+  };
+
+  const { data: certificate } = useMyEventCertificateQuery(slug, eventId, Boolean(user));
+  const [downloadingCert, setDownloadingCert] = useState(false);
+
+  const handleDownloadCert = async () => {
+    if (!certificate?.id) return;
+    try {
+      setDownloadingCert(true);
+      await downloadCertificateFile(
+        certificate.id,
+        `${(event?.title || 'Event').replace(/[^a-zA-Z0-9_-]/g, '_')}_Certificate.pdf`
+      );
+    } catch (err) {
+      console.error('Failed to download certificate:', err);
+    } finally {
+      setDownloadingCert(false);
+    }
+  };
 
   const registerMutation = useRegisterForEventMutation(slug);
   const cancelMutation = useCancelRegistrationMutation(slug);
@@ -117,7 +161,6 @@ export function EventDetailPageClient({ slug, eventId, clubId: propClubId }: Eve
     setExternalToken(getStoredExternalToken());
   }, []);
 
-  const event = upcomingEvents.find((e) => e.id === eventId) || directEvent || upcomingEvents[0];
   const club = event?.club;
   const clubId = propClubId || club?.id || event?.clubId;
 
@@ -420,10 +463,12 @@ export function EventDetailPageClient({ slug, eventId, clubId: propClubId }: Eve
                     className={`inline-flex items-center rounded-full border-2 border-[var(--border-strong)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider shadow-brutal-xs ${
                       event.status === 'ONGOING'
                         ? 'bg-[var(--accent-strong)] text-white'
-                        : 'bg-[var(--surface-card)] text-[var(--text-primary)]'
+                        : event.status === 'COMPLETED'
+                          ? 'bg-[var(--surface-inverse)] text-[var(--text-inverse)]'
+                          : 'bg-[var(--surface-card)] text-[var(--text-primary)]'
                     }`}
                   >
-                    {event.status === 'ONGOING' ? 'LIVE NOW' : event.status || 'UPCOMING'}
+                    {event.status === 'ONGOING' ? 'LIVE NOW' : event.status === 'COMPLETED' ? 'EVENT CONCLUDED' : event.status || 'UPCOMING'}
                   </span>
 
                   {event.category && (
@@ -534,8 +579,10 @@ export function EventDetailPageClient({ slug, eventId, clubId: propClubId }: Eve
                     <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Attending</p>
                     <p className="mt-1 font-semibold text-[var(--text-primary)]">
                       {typeof event.registeredCount === 'number' && event.registeredCount > 0
-                        ? `${event.registeredCount} students going`
-                        : 'Be the first to RSVP'}
+                        ? `${event.registeredCount} students ${event.status === 'COMPLETED' ? 'attended' : 'going'}`
+                        : event.status === 'COMPLETED'
+                          ? 'Concluded'
+                          : 'Be the first to RSVP'}
                     </p>
                   </div>
 
@@ -547,7 +594,7 @@ export function EventDetailPageClient({ slug, eventId, clubId: propClubId }: Eve
                   </div>
                 </div>
 
-                {/* Registration Actions (Directly after Event Boxes, without separating border lines) */}
+                {/* Registration / Status Actions */}
                 <div id="register" className="mt-6 space-y-4">
                   {regError && (
                     <div className="flex items-center gap-2 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] p-3 text-xs font-semibold text-[var(--text-primary)]">
@@ -556,91 +603,141 @@ export function EventDetailPageClient({ slug, eventId, clubId: propClubId }: Eve
                     </div>
                   )}
 
-                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="flex flex-wrap items-center gap-3">
-                      {validRegistrationUrl ? (
-                        <a
-                          href={validRegistrationUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="Open official registration form"
-                          className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent-strong)] px-7 text-sm font-bold text-white transition-transform hover:-translate-y-0.5 shadow-brutal-sm sm:flex-none"
-                        >
-                          <span>External Registration Form</span>
-                          <ExternalLink className="h-4 w-4 shrink-0" />
-                        </a>
-                      ) : isRegistered ? (
-                        <>
-                          <span className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--surface-inverse)] px-7 text-sm font-bold uppercase tracking-wider text-[var(--text-inverse)] shadow-brutal-xs">
-                            <CheckCircle2 className="h-4 w-4" />
-                            <span>RSVP Confirmed</span>
+                  {event.status === 'COMPLETED' ? (
+                    /* Concluded Event Action Banner */
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] p-5 shadow-brutal-xs">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-inverse)] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--text-inverse)]">
+                            <Clock className="h-3.5 w-3.5" />
+                            Event Concluded
                           </span>
+                          {isRegistered && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white shadow-sm">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              You Attended
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          {isRegistered
+                            ? 'You registered for this event. Check below to view your issued certificate or event photo memories.'
+                            : 'Registrations are closed as this event has finished. Browse the recap and photo gallery below.'}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        {certificate && (
                           <button
                             type="button"
-                            onClick={handleCancelRegistration}
-                            disabled={cancelMutation.isPending || cancelExternalMutation.isPending}
-                            className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-5 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-tile)] disabled:cursor-not-allowed disabled:opacity-50 shadow-brutal-xs"
+                            onClick={handleDownloadCert}
+                            disabled={downloadingCert}
+                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--accent-strong)] px-5 text-xs font-bold uppercase tracking-wider text-white shadow-brutal-xs hover:-translate-y-0.5 transition-transform cursor-pointer disabled:opacity-50"
                           >
-                            {cancelMutation.isPending || cancelExternalMutation.isPending ? 'Cancelling…' : 'Cancel Registration'}
+                            <Download className="h-4 w-4" />
+                            <span>{downloadingCert ? 'Downloading…' : 'Download Certificate'}</span>
                           </button>
-                        </>
-                      ) : (
+                        )}
+
                         <button
                           type="button"
-                          onClick={handleRegister}
-                          disabled={registerMutation.isPending || isCheckingOut || isCapacityFull}
-                          className={`inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl px-8 text-sm font-bold transition-transform shadow-brutal-sm sm:flex-none cursor-pointer ${
-                            isCapacityFull
-                              ? 'cursor-not-allowed border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-muted)]'
-                              : 'bg-[var(--accent-strong)] text-white hover:-translate-y-0.5'
-                          }`}
+                          onClick={handleShare}
+                          title="Share event"
+                          aria-label="Share event"
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-tile)] shadow-brutal-xs cursor-pointer"
                         >
-                          {registerMutation.isPending || isCheckingOut ? (
-                            <>
-                              <RefreshCw className="h-4 w-4 animate-spin" />
-                              <span>Processing…</span>
-                            </>
-                          ) : isCapacityFull ? (
-                            <>
-                              <AlertCircle className="h-4 w-4" />
-                              <span>Capacity Full</span>
-                            </>
-                          ) : (
-                            <>
-                              <span>{event.isPaid ? `Pay ₹${event.fee || 0} & Register` : 'Register for Event'}</span>
-                              <ArrowRight className="h-4 w-4" />
-                            </>
-                          )}
+                          {shareNotice ? <Check className="h-4 w-4 text-emerald-600" /> : <Share2 className="h-4 w-4" />}
                         </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={handleShare}
-                        title="Share event"
-                        aria-label="Share event"
-                        className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-tile)] shadow-brutal-xs cursor-pointer"
-                      >
-                        {shareNotice ? <Check className="h-4 w-4 text-emerald-600" /> : <Share2 className="h-4 w-4" />}
-                      </button>
+                      </div>
                     </div>
+                  ) : (
+                    /* Active Event Registration Controls */
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="flex flex-wrap items-center gap-3">
+                        {validRegistrationUrl ? (
+                          <a
+                            href={validRegistrationUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Open official registration form"
+                            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent-strong)] px-7 text-sm font-bold text-white transition-transform hover:-translate-y-0.5 shadow-brutal-sm sm:flex-none"
+                          >
+                            <span>External Registration Form</span>
+                            <ExternalLink className="h-4 w-4 shrink-0" />
+                          </a>
+                        ) : isRegistered ? (
+                          <>
+                            <span className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--surface-inverse)] px-7 text-sm font-bold uppercase tracking-wider text-[var(--text-inverse)] shadow-brutal-xs">
+                              <CheckCircle2 className="h-4 w-4" />
+                              <span>RSVP Confirmed</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={handleCancelRegistration}
+                              disabled={cancelMutation.isPending || cancelExternalMutation.isPending}
+                              className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-5 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-tile)] disabled:cursor-not-allowed disabled:opacity-50 shadow-brutal-xs"
+                            >
+                              {cancelMutation.isPending || cancelExternalMutation.isPending ? 'Cancelling…' : 'Cancel Registration'}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleRegister}
+                            disabled={registerMutation.isPending || isCheckingOut || isCapacityFull}
+                            className={`inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl px-8 text-sm font-bold transition-transform shadow-brutal-sm sm:flex-none cursor-pointer ${
+                              isCapacityFull
+                                ? 'cursor-not-allowed border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-muted)]'
+                                : 'bg-[var(--accent-strong)] text-white hover:-translate-y-0.5'
+                            }`}
+                          >
+                            {registerMutation.isPending || isCheckingOut ? (
+                              <>
+                                <RefreshCw className="h-4 w-4 animate-spin" />
+                                <span>Processing…</span>
+                              </>
+                            ) : isCapacityFull ? (
+                              <>
+                                <AlertCircle className="h-4 w-4" />
+                                <span>Capacity Full</span>
+                              </>
+                            ) : (
+                              <>
+                                <span>{event.isPaid ? `Pay ₹${event.fee || 0} & Register` : 'Register for Event'}</span>
+                                <ArrowRight className="h-4 w-4" />
+                              </>
+                            )}
+                          </button>
+                        )}
 
-                    <div className="text-xs font-semibold text-[var(--text-secondary)]">
-                      {validRegistrationUrl ? (
-                        <span className="flex items-center gap-1.5">
-                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                          <span>Registration managed externally by organizer</span>
-                        </span>
-                      ) : (
-                        <span>
-                          {event.capacity !== null && event.capacity !== undefined
-                            ? `${event.registeredCount || 0} / ${event.capacity} seats filled`
-                            : 'Open capacity'}
-                          {isCapacityFull ? ' · Capacity reached' : ''}
-                        </span>
-                      )}
+                        <button
+                          type="button"
+                          onClick={handleShare}
+                          title="Share event"
+                          aria-label="Share event"
+                          className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-tile)] shadow-brutal-xs cursor-pointer"
+                        >
+                          {shareNotice ? <Check className="h-4 w-4 text-emerald-600" /> : <Share2 className="h-4 w-4" />}
+                        </button>
+                      </div>
+
+                      <div className="text-xs font-semibold text-[var(--text-secondary)]">
+                        {validRegistrationUrl ? (
+                          <span className="flex items-center gap-1.5">
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                            <span>Registration managed externally by organizer</span>
+                          </span>
+                        ) : (
+                          <span>
+                            {event.capacity !== null && event.capacity !== undefined
+                              ? `${event.registeredCount || 0} / ${event.capacity} seats filled`
+                              : 'Open capacity'}
+                            {isCapacityFull ? ' · Capacity reached' : ''}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {shareNotice && (
                     <p className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-1.5 text-xs font-bold text-[var(--text-primary)] shadow-brutal-xs">
@@ -649,19 +746,75 @@ export function EventDetailPageClient({ slug, eventId, clubId: propClubId }: Eve
                     </p>
                   )}
                 </div>
+
+                {/* Issued Certificate Section for Attending Student */}
+                {certificate && (
+                  <div className="mt-8 rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] p-6 sm:p-8 shadow-brutal-md">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-white shadow-brutal-xs">
+                            <Award className="h-4 w-4" />
+                            Verified Certificate Issued
+                          </span>
+                          <span className="font-mono text-xs font-bold text-[var(--text-secondary)]">
+                            #{certificate.certificateNumber}
+                          </span>
+                        </div>
+
+                        <h3 className="font-campus text-3xl font-bold uppercase tracking-tight text-[var(--text-primary)]">
+                          Your Event Certificate
+                        </h3>
+
+                        <p className="text-sm leading-relaxed text-[var(--text-secondary)] max-w-xl">
+                          Congratulations! Your official certificate of participation/achievement has been issued by the event manager. You can download the PDF or verify its authenticity anytime.
+                        </p>
+
+                        {certificate.issuedAt && (
+                          <p className="text-xs font-medium text-[var(--text-secondary)]">
+                            Issued on {new Date(certificate.issuedAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row md:flex-col gap-3 shrink-0">
+                        <button
+                          type="button"
+                          onClick={handleDownloadCert}
+                          disabled={downloadingCert}
+                          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--accent-strong)] px-6 text-sm font-extrabold uppercase tracking-wider text-white shadow-brutal-xs hover:-translate-y-0.5 transition-transform cursor-pointer disabled:opacity-50"
+                        >
+                          <Download className="h-4 w-4" />
+                          <span>{downloadingCert ? 'Downloading…' : 'Download PDF'}</span>
+                        </button>
+
+                        <Link
+                          href={`/college/${slug}/verify/${encodeURIComponent(certificate.certificateNumber)}`}
+                          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] px-6 text-sm font-bold text-[var(--text-primary)] shadow-brutal-xs hover:bg-[var(--surface-card)] transition-colors"
+                        >
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                          <span>Verify Authenticity</span>
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </section>
 
-            {/* Gallery Section */}
-            {event.gallery && event.gallery.length > 0 && (
+            {/* Photo Gallery Section */}
+            {event.gallery && event.gallery.length > 0 ? (
               <section className="border-t-2 border-dashed border-[var(--border-soft)] bg-[var(--surface-page)]">
                 <div className="mx-auto max-w-7xl space-y-6 px-4 py-14 sm:px-6 lg:px-8">
                   <div className="flex items-center justify-between gap-4">
-                    <h2 className="font-display text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)] sm:text-3xl">
-                      Event Photo Gallery
-                    </h2>
+                    <div className="flex items-center gap-3">
+                      <Camera className="h-6 w-6 text-[var(--accent-strong)]" />
+                      <h2 className="font-display text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)] sm:text-3xl">
+                        Event Photo Gallery
+                      </h2>
+                    </div>
                     <span className="rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3 py-1 text-xs font-bold text-[var(--text-primary)] shadow-brutal-xs">
-                      {event.gallery.length} photos
+                      {event.gallery.length} {event.gallery.length === 1 ? 'photo' : 'photos'}
                     </span>
                   </div>
 
@@ -680,7 +833,21 @@ export function EventDetailPageClient({ slug, eventId, clubId: propClubId }: Eve
                   </div>
                 </div>
               </section>
-            )}
+            ) : event.status === 'COMPLETED' ? (
+              <section className="border-t-2 border-dashed border-[var(--border-soft)] bg-[var(--surface-page)]">
+                <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+                  <div className="rounded-3xl border-2 border-dashed border-[var(--border-soft)] bg-[var(--surface-card)] p-8 text-center shadow-brutal-xs">
+                    <Camera className="mx-auto h-10 w-10 text-[var(--text-secondary)] opacity-60" />
+                    <h3 className="font-campus mt-3 text-xl font-bold uppercase tracking-tight text-[var(--text-primary)]">
+                      Photo Gallery
+                    </h3>
+                    <p className="mx-auto mt-1 max-w-md text-xs text-[var(--text-secondary)]">
+                      Photos for this completed event have not been uploaded by the organizer yet. Check back soon!
+                    </p>
+                  </div>
+                </div>
+              </section>
+            ) : null}
           </>
         )}
 

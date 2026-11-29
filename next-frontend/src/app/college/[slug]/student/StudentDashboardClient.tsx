@@ -7,8 +7,10 @@ import { useAuth } from '@/context/AuthContext';
 import {
   useMyRegistrationsQuery,
   useUpcomingEvents,
+  usePastEvents,
   useCancelRegistrationMutation,
   useMyCertificatesQuery,
+  downloadCertificateFile,
 } from '@/lib/api/events';
 import { useMeQuery } from '@/lib/api/auth';
 import { useMyClubsQuery } from '@/lib/api/manager';
@@ -79,6 +81,7 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
   );
 
   const [copiedCertId, setCopiedCertId] = useState<string | null>(null);
+  const [downloadingCertId, setDownloadingCertId] = useState<string | null>(null);
 
   // Cancellation modal state
   const [cancellingReg, setCancellingReg] = useState<EventRegistration | null>(null);
@@ -88,6 +91,7 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
   // Event discovery filter state
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [discoverScope, setDiscoverScope] = useState<'upcoming' | 'past'>('upcoming');
 
   // Queries
   const {
@@ -108,6 +112,11 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
   } = useUpcomingEvents(slug);
 
   const {
+    data: pastEvents = [],
+    isLoading: pastEventsLoading,
+  } = usePastEvents(slug, activeTab === 'events' && discoverScope === 'past');
+
+  const {
     data: profileData,
     isLoading: profileLoading,
   } = useMeQuery(slug);
@@ -116,6 +125,21 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
   const isManager = myClubs.length > 0;
 
   const cancelMutation = useCancelRegistrationMutation(slug);
+
+  const handleDownloadCertificate = async (certId: string, certTitle?: string) => {
+    try {
+      setDownloadingCertId(certId);
+      await downloadCertificateFile(
+        certId,
+        `${(certTitle || 'Certificate').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`
+      );
+    } catch (err) {
+      console.error('Failed to download certificate:', err);
+      window.open(`/api/certificates/${certId}/download?college=${slug}`, '_blank');
+    } finally {
+      setDownloadingCertId(null);
+    }
+  };
 
   // Auth Protection: Redirect unauthenticated students to login, and College Admins to Admin Workspace
   useEffect(() => {
@@ -126,9 +150,12 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
     }
   }, [authLoading, user, slug, router]);
 
-  // Filtered upcoming events for Discover tab
+  // Filtered events for Discover tab
+  const currentDiscoverEvents = discoverScope === 'upcoming' ? upcomingEvents : pastEvents;
+  const isDiscoverLoading = discoverScope === 'upcoming' ? eventsLoading : pastEventsLoading;
+
   const filteredEvents = useMemo(() => {
-    return upcomingEvents.filter((ev) => {
+    return currentDiscoverEvents.filter((ev) => {
       const q = searchQuery.toLowerCase().trim();
       const evCat = getEventCategory(ev);
       const matchesSearch =
@@ -144,7 +171,7 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
 
       return matchesSearch && matchesCategory;
     });
-  }, [upcomingEvents, searchQuery, selectedCategory]);
+  }, [currentDiscoverEvents, searchQuery, selectedCategory]);
 
   // Handle Cancel Registration Confirmation
   const handleConfirmCancel = async () => {
@@ -426,6 +453,8 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
                     const ev = reg.event;
                     const dateInfo = formatDate(ev?.startAt);
                     const regDate = formatDate(reg.registeredAt);
+                    const isCompletedEvent = ev?.status === 'COMPLETED';
+                    const matchingCert = myCertificates.find((c) => c.eventId === reg.eventId);
 
                     return (
                       <div
@@ -436,10 +465,24 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0 space-y-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 shadow-brutal-xs">
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                                  <span>RSVP Confirmed</span>
-                                </span>
+                                {isCompletedEvent ? (
+                                  <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-inverse)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-inverse)] shadow-brutal-xs">
+                                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                                    <span>Event Completed</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 shadow-brutal-xs">
+                                    <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                                    <span>RSVP Confirmed</span>
+                                  </span>
+                                )}
+
+                                {matchingCert && (
+                                  <span className="inline-flex items-center gap-1 rounded-full border-2 border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 shadow-brutal-xs">
+                                    <Award className="w-3 h-3 text-emerald-500" />
+                                    <span>Certificate Issued</span>
+                                  </span>
+                                )}
 
                                 {ev?.isPaid && (
                                   <span className="inline-flex items-center gap-1 rounded-full border-2 border-purple-500/30 bg-purple-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 shadow-brutal-xs">
@@ -505,6 +548,19 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
                           </div>
 
                           <div className="flex items-center gap-2">
+                            {matchingCert && (
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadCertificate(matchingCert.id, ev?.title)}
+                                disabled={downloadingCertId === matchingCert.id}
+                                className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-[11px] font-bold uppercase tracking-wider text-white shadow-brutal-xs hover:-translate-y-0.5 transition-transform disabled:opacity-50"
+                                title="Download Certificate"
+                              >
+                                <Award className="w-3.5 h-3.5" />
+                                <span>{downloadingCertId === matchingCert.id ? 'Saving…' : 'Certificate'}</span>
+                              </button>
+                            )}
+
                             {(ev?.isPaid || reg.paymentTransactionId) && (
                               <Link
                                 href={`/college/${slug}/events/${reg.eventId}/payment/status${reg.paymentTransactionId ? `?transactionId=${reg.paymentTransactionId}` : ''}`}
@@ -521,14 +577,20 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
                               Details
                             </Link>
 
-                            <button
-                              type="button"
-                              onClick={() => setCancellingReg(reg)}
-                              className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3 text-[11px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/10 shadow-brutal-xs"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                              <span>Cancel</span>
-                            </button>
+                            {isCompletedEvent ? (
+                              <span className="inline-flex min-h-9 items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface-tile)] px-3 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                                Concluded
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setCancellingReg(reg)}
+                                className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3 text-[11px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/10 shadow-brutal-xs"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span>Cancel</span>
+                              </button>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -545,23 +607,61 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="font-display text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)]">
-                    Discover events
+                    {discoverScope === 'upcoming' ? 'Discover events' : 'Past & completed events'}
                   </h2>
                   <p className="text-xs font-medium text-[var(--text-secondary)]">
-                    Hackathons, workshops and competitions happening at {collegeDisplay}.
+                    {discoverScope === 'upcoming'
+                      ? `Hackathons, workshops and competitions happening at ${collegeDisplay}.`
+                      : `Browse past event recaps, memories, and photo galleries from ${collegeDisplay}.`}
                   </p>
                 </div>
 
-                {/* Search Input */}
-                <div className="relative w-full sm:w-72">
-                  <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search by title, club or venue…"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
-                  />
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Scope Switcher: Upcoming vs Past */}
+                  <div
+                    role="tablist"
+                    aria-label="Discover events scope"
+                    className="inline-flex rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] p-0.5 shadow-brutal-xs"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={discoverScope === 'upcoming'}
+                      onClick={() => setDiscoverScope('upcoming')}
+                      className={`min-h-9 rounded-lg px-3 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                        discoverScope === 'upcoming'
+                          ? 'bg-[var(--accent-strong)] text-white shadow-brutal-xs'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      Upcoming
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={discoverScope === 'past'}
+                      onClick={() => setDiscoverScope('past')}
+                      className={`min-h-9 rounded-lg px-3 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                        discoverScope === 'past'
+                          ? 'bg-[var(--accent-strong)] text-white shadow-brutal-xs'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      Past
+                    </button>
+                  </div>
+
+                  {/* Search Input */}
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search title, club, venue…"
+                      className="w-full pl-10 pr-4 py-2 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -583,7 +683,7 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
                 ))}
               </div>
 
-              {eventsLoading ? (
+              {isDiscoverLoading ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                   {[1, 2, 3].map((i) => (
                     <div
@@ -596,10 +696,10 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
                 <div className="rounded-3xl border-2 border-dashed border-[var(--border-soft)] bg-[var(--surface-card)] p-12 text-center shadow-brutal-xs space-y-2">
                   <Calendar className="w-10 h-10 text-[var(--text-muted)] mx-auto" />
                   <p className="font-display text-lg font-bold uppercase tracking-tight text-[var(--text-primary)]">
-                    No events match
+                    {discoverScope === 'upcoming' ? 'No upcoming events match' : 'No past events match'}
                   </p>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Try a different search term or clear the filters to see everything.
+                    Try a different search term or clear the category filters to see everything.
                   </p>
                 </div>
               ) : (
@@ -729,15 +829,15 @@ export function StudentDashboardClient({ slug, initialTab = 'registrations' }: S
 
                         {/* Download & Verification CTA Buttons */}
                         <div className="pt-3 border-t-2 border-dashed border-[var(--border-soft)] flex items-center gap-3">
-                          <a
-                            href={downloadUrl}
-                            target="_blank"
-                            rel="noopener"
-                            className="flex-1 min-h-10 px-4 rounded-xl font-bold text-xs uppercase tracking-wider bg-[var(--accent-strong)] hover:opacity-95 text-white flex items-center justify-center gap-1.5 transition-transform hover:-translate-y-0.5 shadow-brutal-xs"
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadCertificate(cert.id, cert.event?.title)}
+                            disabled={downloadingCertId === cert.id}
+                            className="flex-1 min-h-10 px-4 rounded-xl font-bold text-xs uppercase tracking-wider bg-[var(--accent-strong)] hover:opacity-95 text-white flex items-center justify-center gap-1.5 transition-transform hover:-translate-y-0.5 shadow-brutal-xs cursor-pointer disabled:opacity-50"
                           >
                             <Download className="w-3.5 h-3.5" />
-                            <span>Download PDF</span>
-                          </a>
+                            <span>{downloadingCertId === cert.id ? 'Downloading…' : 'Download PDF'}</span>
+                          </button>
 
                           <Link
                             href={verifyUrl}
