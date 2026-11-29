@@ -443,16 +443,31 @@ export function useUploadStudentRosterMutation(slug: string) {
 // Manager Invitation Verification & Acceptance Hooks
 // ============================================================================
 
+export interface InviteValidationUser {
+  id: string;
+  name: string;
+  email: string;
+  role?: string;
+  isCollegeAdmin?: boolean;
+  isManager?: boolean;
+  clubs?: Array<{ id: string; name: string; logoUrl?: string | null }>;
+}
+
+export interface InviteValidationResult {
+  valid: boolean;
+  user?: InviteValidationUser;
+}
+
 export function useValidateInviteQuery(slug: string, token: string, enabled = true) {
   return useQuery({
     queryKey: ['tenant', slug, 'invite', 'validate', token] as const,
-    queryFn: async (): Promise<{ valid: boolean; user?: { id: string; name: string; email: string } }> => {
-      const response = await apiClient.get<ApiResponse<{ valid: boolean; user?: { id: string; name: string; email: string } }>>(
+    queryFn: async (): Promise<InviteValidationResult> => {
+      const response = await apiClient.get<ApiResponse<InviteValidationResult>>(
         `/invite/${token}/validate`
       );
       const res = response.data;
       if (res?.data) return res.data;
-      return (res as unknown as { valid: boolean; user?: { id: string; name: string; email: string } }) || { valid: false };
+      return (res as unknown as InviteValidationResult) || { valid: false };
     },
     enabled: !!slug && !!token && enabled,
     retry: false,

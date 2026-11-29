@@ -35,8 +35,23 @@ exports.validateInvite = asyncHandler(async (req, res) => {
         id: true,
         name: true,
         email: true,
+        role: true,
         isActive: true,
         inviteExpiresAt: true,
+        memberships: {
+          where: { collegeId: req.collegeId },
+          select: {
+            id: true,
+            role: true,
+            club: {
+              select: {
+                id: true,
+                name: true,
+                logoUrl: true,
+              },
+            },
+          },
+        },
       },
     });
   });
@@ -49,6 +64,10 @@ exports.validateInvite = asyncHandler(async (req, res) => {
     });
   }
 
+  const isCollegeAdmin = user.role === 'COLLEGE_ADMIN';
+  const managerMemberships = (user.memberships || []).filter((m) => m.role === 'MANAGER');
+  const clubs = managerMemberships.map((m) => m.club).filter(Boolean);
+
   res.status(200).json({
     success: true,
     message: 'Invitation validation completed',
@@ -58,6 +77,10 @@ exports.validateInvite = asyncHandler(async (req, res) => {
         id: user.id,
         name: user.name,
         email: user.email,
+        role: user.role,
+        isCollegeAdmin,
+        isManager: !isCollegeAdmin,
+        clubs,
       },
     },
   });
@@ -114,9 +137,16 @@ exports.acceptInvite = asyncHandler(async (req, res) => {
     });
   });
 
+  const isCollegeAdmin = updatedUser.role === 'COLLEGE_ADMIN';
+
   res.status(200).json({
     success: true,
     message: 'Invitation accepted successfully. You can now log in.',
+    data: {
+      user: sanitizeUser(updatedUser),
+      role: updatedUser.role,
+      isCollegeAdmin,
+    },
     user: sanitizeUser(updatedUser),
   });
 });
