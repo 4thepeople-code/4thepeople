@@ -12,30 +12,31 @@ import {
   setStoredExternalUser,
   getStoredExternalUser,
 } from '@/lib/auth/tokenStorage';
+import PublicLayout from '@/components/public/PublicLayout';
+import BrandLogo from '@/components/landing/BrandLogo';
+import { LBRCE_LOGO_URL } from '@/components/public/PublicNavbar';
+import CollegeAuthRoleTabs from '@/components/college/CollegeAuthRoleTabs';
 import {
-  AuthShell,
-  AuthAlert,
-  AuthPasswordInput,
-  authInputBaseClass,
-  authInputWithIconClass,
-  authPrimaryButtonClass,
-} from '@/components/auth/AuthShell';
-import {
+  GraduationCap,
+  Globe,
+  User,
+  Lock,
+  Mail,
+  Phone,
+  BookOpen,
+  Building2,
   Sparkles,
   ArrowRight,
   ArrowLeft,
-  Shield,
   Loader2,
-  GraduationCap,
-  Globe,
-  LogIn,
-  UserPlus,
-  Mail,
-  User,
-  Building2,
-  Phone,
-  BookOpen,
   KeyRound,
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  UserPlus,
+  LogIn,
+  Shield,
 } from 'lucide-react';
 
 export interface LoginPageClientProps {
@@ -49,12 +50,6 @@ export interface LoginPageClientProps {
 type AuthMode = 'COLLEGE' | 'EXTERNAL';
 type ExternalTab = 'SIGN_IN' | 'CREATE_ACCOUNT';
 type ExternalStep = 'DETAILS' | 'OTP';
-
-const EXTERNAL_FIELD_LABEL_CLASS =
-  'block text-[11px] font-bold uppercase tracking-[0.08em] text-[#4b5060] dark:text-[#a7acbb]';
-
-const EXTERNAL_LINK_CLASS =
-  'font-semibold text-[#4f46e8] dark:text-[#8183ff] hover:underline cursor-pointer';
 
 export function LoginPageClient({
   slug,
@@ -89,6 +84,7 @@ export function LoginPageClient({
   // Registered College form state
   const [identifier, setIdentifier] = useState(initialRollNumber);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // External participant state (prefilled from stored external profile if available)
@@ -370,14 +366,12 @@ export function LoginPageClient({
       const token = resPayload.token || resPayload.data?.token;
 
       if (user) {
-        // If college admin logs in, route to admin portal directly
         if (user.role === 'COLLEGE_ADMIN') {
           login(user, token);
           router.push(`/college/${slug}/admin`);
           return;
         }
 
-        // Authoritative cookie-first login establishes session
         login(user, token);
         router.push(returnUrl);
       } else {
@@ -392,574 +386,665 @@ export function LoginPageClient({
   };
 
   return (
-    <AuthShell
-      sectionIndex="01"
-      sectionLabel="STUDENT PORTAL"
-      collegeDisplay={collegeDisplay}
-      workspaceLabel={slug.toLowerCase()}
-      backHref={`/college/${slug}`}
-      backLabel={`Back to ${collegeDisplay} College Portal`}
-      badgeLabel="STUDENT SIGN-IN"
-      maxWidth={authMode === 'EXTERNAL' ? 'lg' : 'md'}
-      title={
-        <>
-          Welcome{' '}
-          <span className="font-serif italic font-normal text-[#4f46e8] dark:text-[#8183ff]">
-            back.
-          </span>
-        </>
-      }
-      subtitle={`Sign in to continue your ${collegeDisplay} campus journey.`}
-      footer={
-        <div className="space-y-2.5 md:space-y-4">
-          <div className="relative flex items-center justify-center">
-            <div className="w-full border-t border-[#16181d]/10 dark:border-white/10" />
-            <span className="bg-white dark:bg-[#14171f] px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#4b5060]/70 dark:text-[#a7acbb]/70 whitespace-nowrap">
-              OTHER PORTALS
-            </span>
-            <div className="w-full border-t border-[#16181d]/10 dark:border-white/10" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 md:gap-3">
-            <Link
-              href={`/college/${slug}/login/manager`}
-              className="group flex flex-col items-center justify-center gap-1 py-2 md:py-3.5 px-2.5 md:px-3 rounded-xl border border-[#16181d]/12 dark:border-white/12 bg-white dark:bg-[#14171f] hover:border-[#4f46e8]/45 dark:hover:border-[#8183ff]/45 text-[11px] md:text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7] shadow-xs transition-all"
-            >
-              <Shield className="w-3.5 h-3.5 md:w-4 md:h-4 text-[#4b5060] dark:text-[#a7acbb] group-hover:text-[#4f46e8] dark:group-hover:text-[#8183ff] transition-colors" />
-              <span>Manager Portal</span>
-            </Link>
-            <Link
-              href={`/college/${slug}/activate`}
-              className="group flex flex-col items-center justify-center gap-1 py-2 md:py-3.5 px-2.5 md:px-3 rounded-xl border border-[#16181d]/12 dark:border-white/12 bg-white dark:bg-[#14171f] hover:border-[#4f46e8]/45 dark:hover:border-[#8183ff]/45 text-[11px] md:text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7] shadow-xs transition-all"
-            >
-              <Sparkles className="w-3.5 h-3.5 md:w-4 md:h-4 text-[#4b5060] dark:text-[#a7acbb] group-hover:text-[#4f46e8] dark:group-hover:text-[#8183ff] transition-colors" />
-              <span>Activate Account</span>
-            </Link>
-          </div>
-
-          <p className="text-center text-[10px] md:text-[11px] text-[#4b5060] dark:text-[#a7acbb]">
-            First time at {collegeDisplay}?{' '}
-            <Link
-              href={`/college/${slug}/activate`}
-              className="font-semibold text-[#4f46e8] dark:text-[#8183ff] hover:underline"
-            >
-              Activate your student account
-            </Link>
-          </p>
-        </div>
-      }
-    >
-      <div className="space-y-2.5 md:space-y-4">
-        {/* Top Mode Toggle: REGISTERED COLLEGE vs EXTERNAL */}
-        <div
-          role="tablist"
-          aria-label="Sign in mode"
-          className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#16181d]/10 dark:border-white/12 bg-[#faf7f2] dark:bg-[#0d0f14] p-1.5"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={authMode === 'COLLEGE'}
-            onClick={() => switchAuthMode('COLLEGE')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-3 text-[11px] font-bold uppercase tracking-[0.06em] transition-all cursor-pointer ${
-              authMode === 'COLLEGE'
-                ? 'bg-white dark:bg-[#181c26] text-[#16181d] dark:text-[#f2f3f7] shadow-xs border border-[#16181d]/10 dark:border-white/12'
-                : 'text-[#4b5060] dark:text-[#a7acbb] hover:text-[#16181d] dark:hover:text-[#f2f3f7]'
-            }`}
-          >
-            <GraduationCap className="w-3.5 h-3.5 shrink-0" />
-            <span>Registered College</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={authMode === 'EXTERNAL'}
-            onClick={() => switchAuthMode('EXTERNAL')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-3 text-[11px] font-bold uppercase tracking-[0.06em] transition-all cursor-pointer ${
-              authMode === 'EXTERNAL'
-                ? 'bg-white dark:bg-[#181c26] text-[#4f46e8] dark:text-[#8183ff] shadow-xs border border-[#16181d]/10 dark:border-white/12'
-                : 'text-[#4b5060] dark:text-[#a7acbb] hover:text-[#16181d] dark:hover:text-[#f2f3f7]'
-            }`}
-          >
-            <Globe className="w-3.5 h-3.5 shrink-0" />
-            <span>External</span>
-          </button>
-        </div>
-
-        {authMode === 'COLLEGE' ? (
-          <>
-            {activated && (
-              <AuthAlert variant="success" title="Account activated">
-                Your password has been configured. Sign in below to access your student account.
-              </AuthAlert>
-            )}
-
-            {errorMsg && (
-              <AuthAlert variant="error">
-                <p>{errorMsg}</p>
-                {errorMsg.toLowerCase().includes('not yet activated') && (
-                  <Link
-                    href={`/college/${slug}/activate`}
-                    className="mt-2 inline-flex items-center gap-1 font-semibold text-[#4f46e8] dark:text-[#8183ff] hover:underline"
-                  >
-                    <span>Activate your student account now</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </Link>
-                )}
-                {errorMsg.toLowerCase().includes('admin') && (
-                  <Link
-                    href={`/college/${slug}/login/admin`}
-                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#16181d]/15 dark:border-white/15 bg-white dark:bg-[#14171f] text-[#16181d] dark:text-[#f2f3f7] font-semibold"
-                  >
-                    <Shield className="w-3.5 h-3.5 text-[#4f46e8]" />
-                    <span>Go to College Admin Portal</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </Link>
-                )}
-              </AuthAlert>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="identifier"
-                  className="block text-[11px] font-bold uppercase tracking-[0.08em] text-[#4b5060] dark:text-[#a7acbb]"
-                >
-                  Roll Number or Email
-                </label>
-                <input
-                  id="identifier"
-                  type="text"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="e.g. 21A91A0501 or user@lbrce.ac.in"
-                  className={`${authInputBaseClass} px-3.5 py-2.5`}
-                  autoComplete="username"
-                  disabled={studentLoginMutation.isPending}
-                  required
+    <PublicLayout collegeSlug={slug} collegeName={collegeDisplay}>
+      <div className="college-scope student-scope min-h-[calc(100vh-140px)] bg-[var(--surface-page)] text-[var(--text-primary)] flex items-center justify-center py-10 px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-xl space-y-6">
+          {/* Top Brand Pill Header */}
+          <div className="flex flex-col items-center justify-center gap-3">
+            <div className="inline-flex items-center gap-3 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-2 shadow-brutal-xs">
+              <BrandLogo size="md" variant="dark" />
+              <span className="h-9 w-px bg-[var(--border-strong)] opacity-70" />
+              <div className="flex flex-col items-center justify-center shrink-0">
+                <img
+                  src={LBRCE_LOGO_URL}
+                  alt={`${collegeDisplay} Logo`}
+                  className="h-10 w-10 rounded-full object-contain bg-white border border-[var(--border-strong)] p-0.5 shadow-xs"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLElement).style.display = 'none';
+                  }}
                 />
+                <span className="font-display text-[10px] font-black uppercase tracking-wider text-[var(--accent-strong)] mt-0.5 text-center leading-none">
+                  {collegeDisplay}
+                </span>
+              </div>
+            </div>
+
+            {/* Role Switcher Navigation (Student / Manager / College Admin) */}
+            <div className="w-full">
+              <CollegeAuthRoleTabs slug={slug} activeRole="student" returnUrl={initialReturnUrl} />
+            </div>
+
+            {/* Retro Badge & Heading */}
+            <div className="text-center space-y-2 pt-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-strong)] shadow-brutal-xs">
+                <GraduationCap className="h-3.5 w-3.5" />
+                <span>Student &amp; Campus Portal</span>
               </div>
 
-              <AuthPasswordInput
-                id="password"
-                label="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={studentLoginMutation.isPending}
-                autoComplete="current-password"
-              />
+              <h1 className="font-campus text-4xl sm:text-5xl uppercase leading-[0.95] tracking-wide text-[var(--text-primary)]">
+                STUDENT <span className="text-[var(--accent-strong)]">SIGN IN.</span>
+              </h1>
 
-              <div className="pt-1">
-                <button
-                  type="submit"
-                  disabled={studentLoginMutation.isPending}
-                  className={authPrimaryButtonClass}
-                >
-                  {studentLoginMutation.isPending ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Signing in...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Sign in</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </>
-        ) : (
-          <div className="space-y-4">
-            {/* External Sub-Tabs: Sign In vs Create Account */}
+              <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                Access your {collegeDisplay} registrations, RSVPs, and campus events.
+              </p>
+            </div>
+          </div>
+
+          {/* Main Card Container */}
+          <div className="p-6 sm:p-8 rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] shadow-brutal-md space-y-6">
+            {/* Sub Mode Toggle: REGISTERED COLLEGE STUDENT vs EXTERNAL GUEST */}
             <div
               role="tablist"
-              aria-label="External authentication options"
-              className="grid grid-cols-2 gap-1 rounded-xl border border-[#16181d]/10 dark:border-white/12 bg-[#faf7f2] dark:bg-[#0d0f14] p-1"
+              aria-label="Student sign-in mode"
+              className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] shadow-brutal-xs"
             >
               <button
                 type="button"
                 role="tab"
-                aria-selected={externalTab === 'SIGN_IN'}
-                onClick={() => switchExternalTab('SIGN_IN')}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 px-3 text-xs font-semibold transition-all cursor-pointer ${
-                  externalTab === 'SIGN_IN'
-                    ? 'bg-white dark:bg-[#181c26] text-[#4f46e8] dark:text-[#8183ff] shadow-xs border border-[#16181d]/10 dark:border-white/12'
-                    : 'text-[#4b5060] dark:text-[#a7acbb] hover:text-[#16181d] dark:hover:text-[#f2f3f7]'
+                aria-selected={authMode === 'COLLEGE'}
+                onClick={() => switchAuthMode('COLLEGE')}
+                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                  authMode === 'COLLEGE'
+                    ? 'border-2 border-[var(--border-strong)] bg-[var(--surface-inverse)] text-[var(--text-inverse)] shadow-brutal-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card)]'
                 }`}
               >
-                <LogIn className="w-3.5 h-3.5 shrink-0" />
-                <span>Sign In</span>
+                <GraduationCap className="w-4 h-4 shrink-0" />
+                <span>Registered Student</span>
               </button>
+
               <button
                 type="button"
                 role="tab"
-                aria-selected={externalTab === 'CREATE_ACCOUNT'}
-                onClick={() => switchExternalTab('CREATE_ACCOUNT')}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 px-3 text-xs font-semibold transition-all cursor-pointer ${
-                  externalTab === 'CREATE_ACCOUNT'
-                    ? 'bg-white dark:bg-[#181c26] text-[#4f46e8] dark:text-[#8183ff] shadow-xs border border-[#16181d]/10 dark:border-white/12'
-                    : 'text-[#4b5060] dark:text-[#a7acbb] hover:text-[#16181d] dark:hover:text-[#f2f3f7]'
+                aria-selected={authMode === 'EXTERNAL'}
+                onClick={() => switchAuthMode('EXTERNAL')}
+                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                  authMode === 'EXTERNAL'
+                    ? 'border-2 border-[var(--border-strong)] bg-[var(--surface-inverse)] text-[var(--text-inverse)] shadow-brutal-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card)]'
                 }`}
               >
-                <UserPlus className="w-3.5 h-3.5 shrink-0" />
-                <span>Create Account</span>
+                <Globe className="w-4 h-4 shrink-0" />
+                <span>External Guest</span>
               </button>
             </div>
 
-            {externalError && (
-              <AuthAlert variant="error">
-                <p>{externalError}</p>
-              </AuthAlert>
-            )}
-
-            {externalInfo && (
-              <AuthAlert variant="info">
-                <p>{externalInfo}</p>
-              </AuthAlert>
-            )}
-
-            {externalStep === 'OTP' ? (
-              <form onSubmit={handleVerifyExternalOtp} className="space-y-4">
-                <div className="flex items-center justify-between gap-2 pb-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExternalStep('DETAILS');
-                      setExternalError(null);
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#4b5060] dark:text-[#a7acbb] hover:text-[#16181d] dark:hover:text-[#f2f3f7] transition-colors cursor-pointer"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Change Email</span>
-                  </button>
-                  <span className="text-[11px] font-mono font-semibold text-[#4f46e8] dark:text-[#8183ff] truncate">
-                    {activeExternalEmail}
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  <label className={`${EXTERNAL_FIELD_LABEL_CLASS} text-center`}>
-                    Enter 6-Digit Access Code
-                  </label>
-                  <div className="flex items-center justify-center gap-2 sm:gap-2.5 pt-1">
-                    {otpDigits.map((digit, idx) => (
-                      <input
-                        key={idx}
-                        ref={(el) => {
-                          otpInputRefs.current[idx] = el;
-                        }}
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={1}
-                        value={digit}
-                        onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
-                        onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                        onPaste={handleOtpPaste}
-                        disabled={isVerifyingOtp}
-                        className="w-10 h-12 sm:w-11 sm:h-13 text-center text-lg font-mono font-bold rounded-xl border border-[#16181d]/12 dark:border-white/15 bg-[#faf7f2] dark:bg-[#0d0f14] text-[#16181d] dark:text-[#f2f3f7] transition-all focus:outline-none focus:bg-white dark:focus:bg-[#181c26] focus:border-[#4f46e8] dark:focus:border-[#8183ff] focus:ring-2 focus:ring-[#4f46e8]/15 dark:focus:ring-[#8183ff]/20"
-                        aria-label={`Digit ${idx + 1}`}
-                      />
-                    ))}
+            {authMode === 'COLLEGE' ? (
+              /* TAB 1: REGISTERED COLLEGE STUDENT */
+              <div className="space-y-5">
+                {/* Account Activated Feedback */}
+                {activated && (
+                  <div className="p-4 rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-extrabold uppercase">Account Activated!</p>
+                      <p className="mt-0.5 font-medium">
+                        Your password has been configured. Sign in below to access your student account.
+                      </p>
+                    </div>
                   </div>
-                </div>
+                )}
 
-                <div className="text-center text-xs text-[#4b5060] dark:text-[#a7acbb]">
-                  {cooldown > 0 ? (
-                    <span>Resend code in {cooldown}s</span>
-                  ) : (
+                {/* Error Alert */}
+                {errorMsg && (
+                  <div className="p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+                    <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                    <div className="flex-1 space-y-2">
+                      <p>{errorMsg}</p>
+                      {errorMsg.toLowerCase().includes('not yet activated') && (
+                        <Link
+                          href={`/college/${slug}/activate`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3 py-1.5 font-bold uppercase text-[11px] text-[var(--accent-strong)] shadow-brutal-xs hover:bg-[var(--surface-tile)]"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Activate Your Student Account Now</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      )}
+                      {errorMsg.toLowerCase().includes('admin') && (
+                        <Link
+                          href={`/college/${slug}/login/admin`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3 py-1.5 font-bold uppercase text-[11px] text-[var(--accent-strong)] shadow-brutal-xs hover:bg-[var(--surface-tile)]"
+                        >
+                          <Shield className="w-3.5 h-3.5" />
+                          <span>Go to College Admin Portal</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  {/* Roll Number or Email */}
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="identifier"
+                      className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                    >
+                      Roll Number or Email
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+                      <input
+                        id="identifier"
+                        type="text"
+                        value={identifier}
+                        onChange={(e) => setIdentifier(e.target.value)}
+                        placeholder="e.g. 21A91A0501 or user@lbrce.ac.in"
+                        className="w-full pl-10 pr-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                        autoComplete="username"
+                        disabled={studentLoginMutation.isPending}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {/* Password */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label
+                        htmlFor="password"
+                        className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                      >
+                        Password
+                      </label>
+                      <Link
+                        href={`/college/${slug}/activate`}
+                        className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-strong)] hover:underline"
+                      >
+                        First Time Activation?
+                      </Link>
+                    </div>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+                      <input
+                        id="password"
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••••••"
+                        className="w-full pl-10 pr-11 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                        autoComplete="current-password"
+                        disabled={studentLoginMutation.isPending}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Submit Button */}
+                  <div className="pt-2">
                     <button
-                      type="button"
-                      onClick={() => handleRequestExternalOtp()}
-                      disabled={isRequestingOtp}
-                      className={`${EXTERNAL_LINK_CLASS} disabled:opacity-50`}
+                      type="submit"
+                      disabled={studentLoginMutation.isPending}
+                      className="w-full py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
                     >
-                      {isRequestingOtp ? 'Resending...' : 'Resend Code'}
+                      {studentLoginMutation.isPending ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Signing In...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Sign In as Student</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
                     </button>
-                  )}
-                </div>
+                  </div>
+                </form>
 
-                <button
-                  type="submit"
-                  disabled={isVerifyingOtp || otpDigits.join('').length !== 6}
-                  className={authPrimaryButtonClass}
-                >
-                  {isVerifyingOtp ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Verifying Code...</span>
-                    </>
-                  ) : (
-                    <>
-                      <KeyRound className="w-4 h-4" />
-                      <span>Verify &amp; Sign In</span>
-                    </>
-                  )}
-                </button>
-              </form>
-            ) : externalTab === 'SIGN_IN' ? (
-              <form onSubmit={handleRequestExternalOtp} className="space-y-4">
-                <p className="text-xs leading-relaxed text-[#4b5060] dark:text-[#a7acbb]">
-                  Sign in to your external account using your registered email address. A one-time
-                  code will be dispatched.
-                </p>
+                {/* Footer Help Links */}
+                <div className="pt-4 border-t-2 border-[var(--border-soft)] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+                    <span className="text-[var(--text-secondary)] font-medium">
+                      First time at {collegeDisplay}?
+                    </span>
+                    <Link
+                      href={`/college/${slug}/activate`}
+                      className="inline-flex items-center gap-1 font-bold text-[var(--accent-strong)] hover:underline"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Activate Student Account</span>
+                    </Link>
+                  </div>
 
-                <div className="space-y-1.5">
-                  <label htmlFor="ext-signin-email" className={EXTERNAL_FIELD_LABEL_CLASS}>
-                    Email Address <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
-                  </label>
-                  <div className="relative">
-                    <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#4b5060]/60 dark:text-[#a7acbb]/60" />
-                    <input
-                      id="ext-signin-email"
-                      type="email"
-                      value={extSignInEmail}
-                      onChange={(e) => setExtSignInEmail(e.target.value)}
-                      placeholder="e.g. priya@gmail.com"
-                      className={authInputWithIconClass}
-                      autoComplete="email"
-                      disabled={isRequestingOtp}
-                      required
-                    />
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs pt-1">
+                    <span className="text-[var(--text-secondary)] font-medium">
+                      Explore events without logging in:
+                    </span>
+                    <Link
+                      href={`/college/${slug}`}
+                      className="font-bold text-[var(--text-primary)] hover:underline inline-flex items-center gap-1"
+                    >
+                      <span>Campus Directory</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
                   </div>
                 </div>
-
-                <button
-                  type="submit"
-                  disabled={isRequestingOtp}
-                  className={authPrimaryButtonClass}
-                >
-                  {isRequestingOtp ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Sending Code...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Send Login Code</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-
-                <p className="text-center text-xs text-[#4b5060] dark:text-[#a7acbb]">
-                  First time here?{' '}
-                  <button
-                    type="button"
-                    onClick={() => switchExternalTab('CREATE_ACCOUNT')}
-                    className={EXTERNAL_LINK_CLASS}
-                  >
-                    Create an external account
-                  </button>
-                </p>
-
-                <ul className="pt-3 border-t border-[#16181d]/10 dark:border-white/10 space-y-1.5 text-[11px] leading-relaxed text-[#4b5060] dark:text-[#a7acbb]">
-                  <li>
-                    &bull; No password needed. Access codes are securely generated and verified for
-                    each session.
-                  </li>
-                  <li>
-                    &bull; External registration applies to open public events across{' '}
-                    {collegeDisplay}.
-                  </li>
-                </ul>
-              </form>
+              </div>
             ) : (
-              <form onSubmit={handleRequestExternalOtp} className="space-y-4">
-                <p className="text-xs leading-relaxed text-[#4b5060] dark:text-[#a7acbb]">
-                  First-time external student? Enter your details below to create your participant
-                  profile.
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <label htmlFor="ext-full-name" className={EXTERNAL_FIELD_LABEL_CLASS}>
-                      Full Name <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
-                    </label>
-                    <div className="relative">
-                      <User className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#4b5060]/60 dark:text-[#a7acbb]/60" />
-                      <input
-                        id="ext-full-name"
-                        type="text"
-                        value={extFullName}
-                        onChange={(e) => setExtFullName(e.target.value)}
-                        placeholder="e.g. Priya Sharma"
-                        className={authInputWithIconClass}
-                        autoComplete="name"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label htmlFor="ext-create-email" className={EXTERNAL_FIELD_LABEL_CLASS}>
-                      Email Address <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
-                    </label>
-                    <div className="relative">
-                      <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#4b5060]/60 dark:text-[#a7acbb]/60" />
-                      <input
-                        id="ext-create-email"
-                        type="email"
-                        value={extCreateEmail}
-                        onChange={(e) => setExtCreateEmail(e.target.value)}
-                        placeholder="e.g. priya@gmail.com"
-                        className={authInputWithIconClass}
-                        autoComplete="email"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label htmlFor="ext-roll-number" className={EXTERNAL_FIELD_LABEL_CLASS}>
-                      Roll No. / Student ID <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
-                    </label>
-                    <div className="relative">
-                      <GraduationCap className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#4b5060]/60 dark:text-[#a7acbb]/60" />
-                      <input
-                        id="ext-roll-number"
-                        type="text"
-                        value={extRollNumber}
-                        onChange={(e) => setExtRollNumber(e.target.value)}
-                        placeholder="e.g. 21CS101"
-                        className={authInputWithIconClass}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label htmlFor="ext-department" className={EXTERNAL_FIELD_LABEL_CLASS}>
-                      Department <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
-                    </label>
-                    <div className="relative">
-                      <BookOpen className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#4b5060]/60 dark:text-[#a7acbb]/60" />
-                      <input
-                        id="ext-department"
-                        type="text"
-                        value={extDepartment}
-                        onChange={(e) => setExtDepartment(e.target.value)}
-                        placeholder="e.g. Computer Science"
-                        className={authInputWithIconClass}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label htmlFor="ext-gender" className={EXTERNAL_FIELD_LABEL_CLASS}>
-                      Gender <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
-                    </label>
-                    <select
-                      id="ext-gender"
-                      value={extGender}
-                      onChange={(e) => setExtGender(e.target.value)}
-                      className={`${authInputBaseClass} px-3.5 py-2.5`}
-                      required
-                    >
-                      <option value="">Select Gender</option>
-                      <option value="MALE">Male</option>
-                      <option value="FEMALE">Female</option>
-                      <option value="NON_BINARY">Non-binary</option>
-                      <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
-                    </select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label htmlFor="ext-year" className={EXTERNAL_FIELD_LABEL_CLASS}>
-                      Year of Study <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
-                    </label>
-                    <select
-                      id="ext-year"
-                      value={extYearOfStudy}
-                      onChange={(e) => setExtYearOfStudy(e.target.value)}
-                      className={`${authInputBaseClass} px-3.5 py-2.5`}
-                      required
-                    >
-                      <option value="">Select Year</option>
-                      <option value="1">1st Year</option>
-                      <option value="2">2nd Year</option>
-                      <option value="3">3rd Year</option>
-                      <option value="4">4th Year</option>
-                      <option value="PG">Postgraduate</option>
-                      <option value="OTHER">Other</option>
-                    </select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label htmlFor="ext-institution" className={EXTERNAL_FIELD_LABEL_CLASS}>
-                      College / Institution <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
-                    </label>
-                    <div className="relative">
-                      <Building2 className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#4b5060]/60 dark:text-[#a7acbb]/60" />
-                      <input
-                        id="ext-institution"
-                        type="text"
-                        value={extInstitution}
-                        onChange={(e) => setExtInstitution(e.target.value)}
-                        placeholder="College / University"
-                        className={authInputWithIconClass}
-                        autoComplete="organization"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label htmlFor="ext-phone" className={EXTERNAL_FIELD_LABEL_CLASS}>
-                      Phone Number <span className="text-[#4f46e8] dark:text-[#8183ff]">*</span>
-                    </label>
-                    <div className="relative">
-                      <Phone className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#4b5060]/60 dark:text-[#a7acbb]/60" />
-                      <input
-                        id="ext-phone"
-                        type="tel"
-                        value={extPhone}
-                        onChange={(e) => setExtPhone(e.target.value)}
-                        placeholder="+91 9876543210"
-                        className={authInputWithIconClass}
-                        autoComplete="tel"
-                        required
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isRequestingOtp}
-                  className={authPrimaryButtonClass}
+              /* TAB 2: EXTERNAL GUEST PARTICIPANT */
+              <div className="space-y-5">
+                {/* External Sub-Tabs: Sign In vs Create Account */}
+                <div
+                  role="tablist"
+                  aria-label="External authentication options"
+                  className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] shadow-brutal-xs"
                 >
-                  {isRequestingOtp ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Sending Code...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Create Account &amp; Send Code</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-
-                <p className="text-center text-xs text-[#4b5060] dark:text-[#a7acbb]">
-                  Already have an account?{' '}
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={externalTab === 'SIGN_IN'}
                     onClick={() => switchExternalTab('SIGN_IN')}
-                    className={EXTERNAL_LINK_CLASS}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                      externalTab === 'SIGN_IN'
+                        ? 'border-2 border-[var(--border-strong)] bg-[var(--surface-inverse)] text-[var(--text-inverse)] shadow-brutal-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card)]'
+                    }`}
                   >
-                    Sign In with Email
+                    <LogIn className="w-3.5 h-3.5 shrink-0" />
+                    <span>Sign In</span>
                   </button>
-                </p>
-              </form>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={externalTab === 'CREATE_ACCOUNT'}
+                    onClick={() => switchExternalTab('CREATE_ACCOUNT')}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                      externalTab === 'CREATE_ACCOUNT'
+                        ? 'border-2 border-[var(--border-strong)] bg-[var(--surface-inverse)] text-[var(--text-inverse)] shadow-brutal-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card)]'
+                    }`}
+                  >
+                    <UserPlus className="w-3.5 h-3.5 shrink-0" />
+                    <span>Create Account</span>
+                  </button>
+                </div>
+
+                {externalError && (
+                  <div className="p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+                    <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                    <p>{externalError}</p>
+                  </div>
+                )}
+
+                {externalInfo && (
+                  <div className="p-4 rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                    <p>{externalInfo}</p>
+                  </div>
+                )}
+
+                {externalStep === 'OTP' ? (
+                  /* EXTERNAL STEP 2: OTP VERIFICATION */
+                  <form onSubmit={handleVerifyExternalOtp} className="space-y-5">
+                    <div className="flex items-center justify-between gap-2 pb-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExternalStep('DETAILS');
+                          setExternalError(null);
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-strong)] hover:underline cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Change Email</span>
+                      </button>
+                      <span className="text-xs font-mono font-bold text-[var(--text-primary)] truncate">
+                        {activeExternalEmail}
+                      </span>
+                    </div>
+
+                    <div className="space-y-2 text-center">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                        Enter 6-Digit Verification Code
+                      </label>
+                      <div className="flex items-center justify-center gap-2 sm:gap-2.5 pt-1">
+                        {otpDigits.map((digit, idx) => (
+                          <input
+                            key={idx}
+                            ref={(el) => {
+                              otpInputRefs.current[idx] = el;
+                            }}
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={1}
+                            value={digit}
+                            onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
+                            onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                            onPaste={handleOtpPaste}
+                            disabled={isVerifyingOtp}
+                            className="w-10 h-12 sm:w-12 sm:h-14 text-center text-xl font-mono font-black rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-primary)] shadow-brutal-xs transition-all focus:outline-hidden focus:border-[var(--accent-strong)]"
+                            aria-label={`Digit ${idx + 1}`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="text-center text-xs text-[var(--text-secondary)] font-medium">
+                      {cooldown > 0 ? (
+                        <span>Resend code in {cooldown}s</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleRequestExternalOtp()}
+                          disabled={isRequestingOtp}
+                          className="font-bold text-[var(--accent-strong)] hover:underline disabled:opacity-50 cursor-pointer"
+                        >
+                          {isRequestingOtp ? 'Resending...' : 'Resend Verification Code'}
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isVerifyingOtp || otpDigits.join('').length !== 6}
+                      className="w-full py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      {isVerifyingOtp ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Verifying Code...</span>
+                        </>
+                      ) : (
+                        <>
+                          <KeyRound className="w-4 h-4" />
+                          <span>Verify &amp; Sign In</span>
+                        </>
+                      )}
+                    </button>
+                  </form>
+                ) : externalTab === 'SIGN_IN' ? (
+                  /* EXTERNAL STEP 1A: SIGN IN (EMAIL OTP) */
+                  <form onSubmit={handleRequestExternalOtp} className="space-y-4">
+                    <p className="text-xs font-medium text-[var(--text-secondary)] leading-relaxed">
+                      Sign in using your registered external email. A one-time security code will be sent to your inbox.
+                    </p>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="ext-signin-email"
+                        className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                      >
+                        Email Address <span className="text-[var(--accent-strong)]">*</span>
+                      </label>
+                      <div className="relative">
+                        <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+                        <input
+                          id="ext-signin-email"
+                          type="email"
+                          value={extSignInEmail}
+                          onChange={(e) => setExtSignInEmail(e.target.value)}
+                          placeholder="e.g. participant@gmail.com"
+                          className="w-full pl-10 pr-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                          autoComplete="email"
+                          disabled={isRequestingOtp}
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isRequestingOtp}
+                      className="w-full py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      {isRequestingOtp ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Sending Code...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Send Login Code</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+
+                    <p className="text-center text-xs text-[var(--text-secondary)] font-medium">
+                      First time participant?{' '}
+                      <button
+                        type="button"
+                        onClick={() => switchExternalTab('CREATE_ACCOUNT')}
+                        className="font-bold text-[var(--accent-strong)] hover:underline cursor-pointer"
+                      >
+                        Create an external account
+                      </button>
+                    </p>
+                  </form>
+                ) : (
+                  /* EXTERNAL STEP 1B: CREATE ACCOUNT */
+                  <form onSubmit={handleRequestExternalOtp} className="space-y-4">
+                    <p className="text-xs font-medium text-[var(--text-secondary)] leading-relaxed">
+                      First-time external student? Complete your participant profile to register for campus fests and hackathons.
+                    </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="ext-full-name"
+                          className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                        >
+                          Full Name <span className="text-[var(--accent-strong)]">*</span>
+                        </label>
+                        <div className="relative">
+                          <User className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+                          <input
+                            id="ext-full-name"
+                            type="text"
+                            value={extFullName}
+                            onChange={(e) => setExtFullName(e.target.value)}
+                            placeholder="e.g. Priya Sharma"
+                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                            autoComplete="name"
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="ext-create-email"
+                          className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                        >
+                          Email Address <span className="text-[var(--accent-strong)]">*</span>
+                        </label>
+                        <div className="relative">
+                          <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+                          <input
+                            id="ext-create-email"
+                            type="email"
+                            value={extCreateEmail}
+                            onChange={(e) => setExtCreateEmail(e.target.value)}
+                            placeholder="e.g. priya@gmail.com"
+                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                            autoComplete="email"
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="ext-roll-number"
+                          className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                        >
+                          Roll No. / ID <span className="text-[var(--accent-strong)]">*</span>
+                        </label>
+                        <div className="relative">
+                          <GraduationCap className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+                          <input
+                            id="ext-roll-number"
+                            type="text"
+                            value={extRollNumber}
+                            onChange={(e) => setExtRollNumber(e.target.value)}
+                            placeholder="e.g. 21CS101"
+                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="ext-department"
+                          className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                        >
+                          Department <span className="text-[var(--accent-strong)]">*</span>
+                        </label>
+                        <div className="relative">
+                          <BookOpen className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+                          <input
+                            id="ext-department"
+                            type="text"
+                            value={extDepartment}
+                            onChange={(e) => setExtDepartment(e.target.value)}
+                            placeholder="e.g. Computer Science"
+                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="ext-gender"
+                          className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                        >
+                          Gender <span className="text-[var(--accent-strong)]">*</span>
+                        </label>
+                        <select
+                          id="ext-gender"
+                          value={extGender}
+                          onChange={(e) => setExtGender(e.target.value)}
+                          className="w-full px-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                          required
+                        >
+                          <option value="">Select Gender</option>
+                          <option value="MALE">Male</option>
+                          <option value="FEMALE">Female</option>
+                          <option value="NON_BINARY">Non-binary</option>
+                          <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="ext-year"
+                          className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                        >
+                          Year of Study <span className="text-[var(--accent-strong)]">*</span>
+                        </label>
+                        <select
+                          id="ext-year"
+                          value={extYearOfStudy}
+                          onChange={(e) => setExtYearOfStudy(e.target.value)}
+                          className="w-full px-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                          required
+                        >
+                          <option value="">Select Year</option>
+                          <option value="1">1st Year</option>
+                          <option value="2">2nd Year</option>
+                          <option value="3">3rd Year</option>
+                          <option value="4">4th Year</option>
+                          <option value="PG">Postgraduate</option>
+                          <option value="OTHER">Other</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <label
+                          htmlFor="ext-institution"
+                          className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                        >
+                          College / Institution Name <span className="text-[var(--accent-strong)]">*</span>
+                        </label>
+                        <div className="relative">
+                          <Building2 className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+                          <input
+                            id="ext-institution"
+                            type="text"
+                            value={extInstitution}
+                            onChange={(e) => setExtInstitution(e.target.value)}
+                            placeholder="College / University Name"
+                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                            autoComplete="organization"
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <label
+                          htmlFor="ext-phone"
+                          className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                        >
+                          Phone Number <span className="text-[var(--accent-strong)]">*</span>
+                        </label>
+                        <div className="relative">
+                          <Phone className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+                          <input
+                            id="ext-phone"
+                            type="tel"
+                            value={extPhone}
+                            onChange={(e) => setExtPhone(e.target.value)}
+                            placeholder="+91 9876543210"
+                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-xs font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                            autoComplete="tel"
+                            required
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isRequestingOtp}
+                      className="w-full py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      {isRequestingOtp ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Sending Code...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Create Account &amp; Send Code</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+
+                    <p className="text-center text-xs text-[var(--text-secondary)] font-medium">
+                      Already have an external account?{' '}
+                      <button
+                        type="button"
+                        onClick={() => switchExternalTab('SIGN_IN')}
+                        className="font-bold text-[var(--accent-strong)] hover:underline cursor-pointer"
+                      >
+                        Sign In with Email
+                      </button>
+                    </p>
+                  </form>
+                )}
+              </div>
             )}
           </div>
-        )}
+        </div>
       </div>
-    </AuthShell>
+    </PublicLayout>
   );
 }
 

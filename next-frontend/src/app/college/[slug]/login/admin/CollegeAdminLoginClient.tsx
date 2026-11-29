@@ -5,18 +5,23 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useCollegeAdminLoginMutation } from '@/lib/api/auth';
 import type { AuthUser } from '@/types/auth';
+import PublicLayout from '@/components/public/PublicLayout';
+import BrandLogo from '@/components/landing/BrandLogo';
+import { LBRCE_LOGO_URL } from '@/components/public/PublicNavbar';
+import CollegeAuthRoleTabs from '@/components/college/CollegeAuthRoleTabs';
 import {
-  AuthShell,
-  AuthAlert,
-  AuthPasswordInput,
-  authInputBaseClass,
-  authPrimaryButtonClass,
-} from '@/components/auth/AuthShell';
-import {
+  Shield,
+  ShieldCheck,
+  Mail,
+  Lock,
   ArrowRight,
   Loader2,
-  Shield,
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
   GraduationCap,
+  Building2,
 } from 'lucide-react';
 
 export interface CollegeAdminLoginClientProps {
@@ -29,6 +34,7 @@ export function CollegeAdminLoginClient({ slug, initialReturnUrl }: CollegeAdmin
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -83,129 +89,189 @@ export function CollegeAdminLoginClient({ slug, initialReturnUrl }: CollegeAdmin
       } else {
         setErrorMsg(
           errObj.response?.data?.message ||
-          'Invalid administrator email or password.'
+          'Invalid administrator email or password for this college.'
         );
       }
     }
   };
 
-  const isPathTenant =
-    typeof window !== 'undefined' && window.location.pathname.startsWith(`/college/${slug}`);
-  const managerHref = isPathTenant ? `/college/${slug}/login/manager` : '/login/manager';
-  const studentHref = isPathTenant ? `/college/${slug}/login` : '/login';
-
   return (
-    <AuthShell
-      sectionIndex="03"
-      sectionLabel="COLLEGE GOVERNANCE"
-      collegeDisplay={collegeDisplay}
-      workspaceLabel={slug.toLowerCase()}
-      backHref={`/college/${slug}`}
-      backLabel={`Back to ${collegeDisplay}`}
-      badgeLabel="COLLEGE ADMIN"
-      heroTitle={
-        <>
-          Institutional governance,{' '}
-          <span className="font-serif italic font-normal text-[#8183ff]">
-            simplified.
-          </span>
-        </>
-      }
-      heroDescription={`Oversee departments, student rosters, club approvals, and campus-wide analytics for ${collegeDisplay}.`}
-      title={
-        <>
-          Admin{' '}
-          <span className="font-serif italic font-normal text-[#4f46e8] dark:text-[#8183ff]">
-            sign in.
-          </span>
-        </>
-      }
-      subtitle={`${collegeDisplay} Institutional Governance Portal`}
-      footer={
-        <div className="space-y-4">
-          <div className="relative flex items-center justify-center">
-            <div className="w-full border-t border-[#16181d]/10 dark:border-white/10" />
-            <span className="bg-white dark:bg-[#14171f] px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#4b5060]/70 dark:text-[#a7acbb]/70 whitespace-nowrap">
-              OTHER PORTALS
-            </span>
-            <div className="w-full border-t border-[#16181d]/10 dark:border-white/10" />
+    <PublicLayout collegeSlug={slug} collegeName={collegeDisplay}>
+      <div className="college-scope min-h-[calc(100vh-140px)] bg-[var(--surface-page)] text-[var(--text-primary)] flex items-center justify-center py-10 px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-lg space-y-6">
+          {/* Top Brand Pill Header */}
+          <div className="flex flex-col items-center justify-center gap-3">
+            <div className="inline-flex items-center gap-3 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-2 shadow-brutal-xs">
+              <BrandLogo size="md" variant="dark" />
+              <span className="h-9 w-px bg-[var(--border-strong)] opacity-70" />
+              <div className="flex flex-col items-center justify-center shrink-0">
+                <img
+                  src={LBRCE_LOGO_URL}
+                  alt={`${collegeDisplay} Logo`}
+                  className="h-10 w-10 rounded-full object-contain bg-white border border-[var(--border-strong)] p-0.5 shadow-xs"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLElement).style.display = 'none';
+                  }}
+                />
+                <span className="font-display text-[10px] font-black uppercase tracking-wider text-[var(--accent-strong)] mt-0.5 text-center leading-none">
+                  {collegeDisplay}
+                </span>
+              </div>
+            </div>
+
+            {/* Role Switcher Navigation (Student / Manager / College Admin) */}
+            <div className="w-full">
+              <CollegeAuthRoleTabs slug={slug} activeRole="admin" returnUrl={initialReturnUrl} />
+            </div>
+
+            {/* Retro Badge & Heading */}
+            <div className="text-center space-y-2 pt-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-strong)] shadow-brutal-xs">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>College Governance Portal</span>
+              </div>
+
+              <h1 className="font-campus text-4xl sm:text-5xl uppercase leading-[0.95] tracking-wide text-[var(--text-primary)]">
+                COLLEGE ADMIN <span className="text-[var(--accent-strong)]">SIGN IN.</span>
+              </h1>
+
+              <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                Institutional governance, student rosters, and club management for {collegeDisplay}.
+              </p>
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Link
-              href={managerHref}
-              className="group flex flex-col items-center justify-center gap-1.5 py-3 px-3 rounded-xl border border-[#16181d]/12 dark:border-white/12 bg-white dark:bg-[#14171f] hover:border-[#4f46e8]/45 dark:hover:border-[#8183ff]/45 text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7] shadow-xs transition-all"
-            >
-              <Shield className="w-4 h-4 text-[#4b5060] dark:text-[#a7acbb] group-hover:text-[#4f46e8] dark:group-hover:text-[#8183ff] transition-colors" />
-              <span>Manager Portal</span>
-            </Link>
-            <Link
-              href={studentHref}
-              className="group flex flex-col items-center justify-center gap-1.5 py-3 px-3 rounded-xl border border-[#16181d]/12 dark:border-white/12 bg-white dark:bg-[#14171f] hover:border-[#4f46e8]/45 dark:hover:border-[#8183ff]/45 text-xs font-semibold text-[#16181d] dark:text-[#f2f3f7] shadow-xs transition-all"
-            >
-              <GraduationCap className="w-4 h-4 text-[#4b5060] dark:text-[#a7acbb] group-hover:text-[#4f46e8] dark:group-hover:text-[#8183ff] transition-colors" />
-              <span>Student Portal</span>
-            </Link>
+          {/* Main Card Container */}
+          <div className="p-6 sm:p-8 rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] shadow-brutal-md space-y-6">
+            {/* Feedback Notifications */}
+            {errorMsg && (
+              <div className="p-4 rounded-2xl border-2 border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+                <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                <p>{errorMsg}</p>
+              </div>
+            )}
+
+            {successMsg && (
+              <div className="p-4 rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-xs font-bold shadow-brutal-xs flex items-start gap-3">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                <p>{successMsg}</p>
+              </div>
+            )}
+
+            {/* Admin Login Form */}
+            <form onSubmit={handleLoginSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="admin-email"
+                  className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                >
+                  Administrator Email
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+                  <input
+                    id="admin-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="admin@college.ac.in"
+                    required
+                    autoComplete="email"
+                    disabled={adminLoginMutation.isPending}
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="admin-password"
+                  className="block text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]"
+                >
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+                  <input
+                    id="admin-password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    required
+                    autoComplete="current-password"
+                    disabled={adminLoginMutation.isPending}
+                    className="w-full pl-10 pr-11 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-all focus:outline-hidden focus:border-[var(--accent-strong)] shadow-brutal-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  disabled={adminLoginMutation.isPending}
+                  className="w-full py-3.5 px-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-strong)] hover:bg-[var(--accent-strong-deep)] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-brutal-xs hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {adminLoginMutation.isPending ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Authenticating...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Sign In as College Admin</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+
+            {/* Other Portals / Quick Navigation */}
+            <div className="pt-4 border-t-2 border-[var(--border-soft)] space-y-3">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                <Link
+                  href={`/college/${slug}/login`}
+                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-primary)] hover:bg-[var(--surface-card)] text-xs font-bold uppercase tracking-wider shadow-brutal-xs transition-transform hover:-translate-y-0.5"
+                >
+                  <GraduationCap className="w-4 h-4 text-[var(--accent-strong)]" />
+                  <span>Student Portal</span>
+                </Link>
+
+                <Link
+                  href={`/college/${slug}/login/manager`}
+                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] text-[var(--text-primary)] hover:bg-[var(--surface-card)] text-xs font-bold uppercase tracking-wider shadow-brutal-xs transition-transform hover:-translate-y-0.5"
+                >
+                  <Building2 className="w-4 h-4 text-[var(--accent-strong)]" />
+                  <span>Manager Portal</span>
+                </Link>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs pt-1">
+                <span className="text-[var(--text-secondary)] font-medium">
+                  Need to view public events?
+                </span>
+                <Link
+                  href={`/college/${slug}`}
+                  className="font-bold text-[var(--text-primary)] hover:underline inline-flex items-center gap-1"
+                >
+                  <span>Campus Directory</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
-      }
-    >
-      <div className="space-y-4">
-        {errorMsg && <AuthAlert variant="error">{errorMsg}</AuthAlert>}
-        {successMsg && <AuthAlert variant="success">{successMsg}</AuthAlert>}
-
-        <form onSubmit={handleLoginSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="email"
-              className="block text-[11px] font-bold uppercase tracking-[0.08em] text-[#4b5060] dark:text-[#a7acbb]"
-            >
-              Administrator Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              required
-              placeholder="admin@college.ac.in"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={adminLoginMutation.isPending}
-              autoComplete="email"
-              className={`${authInputBaseClass} px-3.5 py-2.5`}
-            />
-          </div>
-
-          <AuthPasswordInput
-            id="password"
-            label="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={adminLoginMutation.isPending}
-            autoComplete="current-password"
-          />
-
-          <div className="pt-1">
-            <button
-              type="submit"
-              disabled={adminLoginMutation.isPending}
-              className={authPrimaryButtonClass}
-            >
-              {adminLoginMutation.isPending ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Signing in...</span>
-                </>
-              ) : (
-                <>
-                  <span>Sign in</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </div>
-        </form>
       </div>
-    </AuthShell>
+    </PublicLayout>
   );
 }
 
