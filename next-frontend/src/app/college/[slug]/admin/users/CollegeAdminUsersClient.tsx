@@ -100,8 +100,8 @@ export function CollegeAdminUsersClient({ slug }: CollegeAdminUsersClientProps) 
     }
   };
 
-  // User classification helpers (Strict partitioning: Admins > Managers > Students)
   const isAdmin = useCallback((u: User) => {
+    // User classification helpers (Strict partitioning: Admins > Managers > Students)
     return u.role === 'COLLEGE_ADMIN' || u.role === 'ADMIN';
   }, []);
 
