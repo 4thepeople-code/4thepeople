@@ -47,6 +47,18 @@ export function AddExistingManagerModal({
       });
   }, [allUsers, existingManagerIds]);
 
+  // Prevent background scrolling while modal is open
+  React.useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const filteredUsers = availableUsers.filter((u) => {
@@ -59,18 +71,6 @@ export function AddExistingManagerModal({
       clubNames.includes(term)
     );
   });
-
-  // Prevent background scrolling while modal is open
-  React.useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [isOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

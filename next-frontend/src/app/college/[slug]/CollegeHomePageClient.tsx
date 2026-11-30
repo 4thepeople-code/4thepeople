@@ -232,6 +232,32 @@ export function CollegeHomePageClient({ slug }: CollegeHomePageClientProps) {
 
   const departments = departmentsData.length > 0 ? departmentsData : fallbackDepartments;
 
+  // Constant-Velocity Ticker Calculation:
+  // Instead of static duration (which accelerates as events increase), duration scales
+  // proportionally with the number of unique events so each card glides at a steady ~50px/sec.
+  const tickerData = useMemo(() => {
+    if (!events.length) return { items: [], duration: 45 };
+
+    // Ensure at least 6 items per half so wide screens never run out of visible cards
+    const minItemsPerHalf = 6;
+    const repeatPerHalf = Math.max(1, Math.ceil(minItemsPerHalf / events.length));
+    const half = Array.from({ length: repeatPerHalf }, () => events).flat();
+
+    // Exactly two identical halves create a mathematically seamless 0% -> -50% loop
+    const items = [...half, ...half];
+
+    // Constant speed calculation:
+    // With average card width ~320px, 6.5s per card yields a comfortable ~49 px/sec reading speed.
+    // Scales dynamically: 3 events (repeated to 6) -> ~39s, 10 events -> ~65s, 20 events -> ~130s.
+    const duration = Math.max(30, half.length * 6.5);
+
+    return { items, duration };
+  }, [events]);
+
+  const categoryMarqueeDuration = useMemo(() => {
+    return Math.max(30, categories.length * 6);
+  }, [categories]);
+
   return (
     <PublicLayout collegeSlug={slug} collegeName={collegeDisplay}>
       <div className="college-scope bg-[var(--surface-page)] text-[var(--text-primary)]">
@@ -239,9 +265,18 @@ export function CollegeHomePageClient({ slug }: CollegeHomePageClientProps) {
         {events.length > 0 && (
           <div className="relative flex h-14 w-full items-center overflow-hidden border-b border-[var(--border-inverse)] bg-[var(--surface-inverse)]">
             <p className="sr-only">Upcoming events ticker</p>
+            {/* Left and right gradient fade masks for smooth entrance/exit */}
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-16 bg-gradient-to-r from-[var(--surface-inverse)] to-transparent z-10" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-16 bg-gradient-to-l from-[var(--surface-inverse)] to-transparent z-10" />
+
             <div aria-hidden="true" className="relative h-full flex-1 overflow-hidden">
-              <div className="animate-scroll-x flex w-max items-center hover:[animation-play-state:paused] focus-within:[animation-play-state:paused]">
-                {[...events, ...events, ...events, ...events].map((ev, idx) => {
+              <div
+                className="animate-scroll-x flex w-max items-center hover:[animation-play-state:paused] focus-within:[animation-play-state:paused] active:[animation-play-state:paused]"
+                style={{
+                  animationDuration: `${tickerData.duration}s`,
+                }}
+              >
+                {tickerData.items.map((ev, idx) => {
                   const dateParts = formatDateParts(ev.startAt || ev.startDate || ev.date);
                   return (
                     <button
@@ -294,8 +329,15 @@ export function CollegeHomePageClient({ slug }: CollegeHomePageClientProps) {
 
         {/* 3. Category Running Marquee */}
         {categories.length > 0 && (
-          <div aria-hidden="true" className="overflow-hidden bg-[var(--surface-inverse)] py-5 text-[var(--text-inverse)]">
-            <div className="animate-marquee flex w-max">
+          <div aria-hidden="true" className="relative overflow-hidden bg-[var(--surface-inverse)] py-5 text-[var(--text-inverse)]">
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-16 bg-gradient-to-r from-[var(--surface-inverse)] to-transparent z-10" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-16 bg-gradient-to-l from-[var(--surface-inverse)] to-transparent z-10" />
+            <div
+              className="animate-marquee flex w-max hover:[animation-play-state:paused]"
+              style={{
+                animationDuration: `${categoryMarqueeDuration}s`,
+              }}
+            >
               {[0, 1].map((copy) => (
                 <div key={copy} className="flex shrink-0 items-center gap-12 pr-12">
                   {categories.map((cat) => (

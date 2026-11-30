@@ -238,12 +238,12 @@ input[type="datetime-local"] {
 .animate-marquee {
   display: flex;
   width: max-content;
-  animation: marquee 45s linear infinite !important;
+  animation: marquee var(--marquee-duration, 45s) linear infinite;
   will-change: transform;
 }
 
 .animate-marquee:hover {
-  animation-play-state: running !important;
+  animation-play-state: paused;
 }
 
 @keyframes scroll-x {
@@ -256,7 +256,8 @@ input[type="datetime-local"] {
 }
 
 .animate-scroll-x {
-  animation: scroll-x 45s linear infinite;
+  animation: scroll-x var(--ticker-duration, 45s) linear infinite;
+  will-change: transform;
 }
 
 

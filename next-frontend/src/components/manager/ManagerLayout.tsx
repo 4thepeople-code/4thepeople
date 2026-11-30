@@ -92,6 +92,18 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
   // Fetch user's managed clubs to authorize role 'USER' with manager memberships
   const { data: myClubs = [], isLoading: clubsLoading } = useMyClubsQuery(slug, !!user && user.role !== 'COLLEGE_ADMIN');
 
+  // Prevent background scrolling when mobile navigation drawer is open (declared at top level before early returns)
+  React.useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileMenuOpen]);
+
   // Auth Guard: In PostgreSQL RLS, manager user.role is 'USER' with active manager memberships
   const isManager = myClubs.length > 0;
   const isAuthorized = Boolean(user && (user.role === 'MANAGER' || isManager));
@@ -217,18 +229,6 @@ export function ManagerLayout({ slug, children }: ManagerLayoutProps) {
       </div>
     );
   }
-
-  // Prevent background scrolling when mobile navigation drawer is open
-  React.useEffect(() => {
-    if (mobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [mobileMenuOpen]);
 
   const renderNavLinks = (onItemClick?: () => void) => (
     <nav aria-label="Main navigation" className="flex-1 min-h-0 overflow-y-auto space-y-3 px-3 py-3">
