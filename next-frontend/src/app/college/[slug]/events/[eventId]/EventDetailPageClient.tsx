@@ -39,13 +39,18 @@ import {
   Award,
   Download,
   Camera,
+  Trophy,
+  Medal,
+  Sparkles,
+  Link2,
+  X,
 } from 'lucide-react';
 import { launchPaymentCheckout } from '@/lib/payment/paymentSdk';
 import {
   useStudentCheckoutMutation,
   useStudentVerifyPaymentMutation,
 } from '@/lib/api/payment';
-import type { Event } from '@/types/models';
+import type { Event, EventWinner } from '@/types/models';
 
 export interface EventDetailPageClientProps {
   slug: string;
@@ -153,6 +158,7 @@ export function EventDetailPageClient({ slug, eventId, clubId: propClubId }: Eve
   const [formValidationError, setFormValidationError] = useState<string | null>(null);
   const [shareNotice, setShareNotice] = useState(false);
   const [activeGalleryEvent, setActiveGalleryEvent] = useState<Event | null>(null);
+  const [activeWinnerPhoto, setActiveWinnerPhoto] = useState<{ url: string; title: string; name: string } | null>(null);
   const [regError, setRegError] = useState<string | null>(null);
 
   // External token tracking
@@ -802,52 +808,189 @@ export function EventDetailPageClient({ slug, eventId, clubId: propClubId }: Eve
               </div>
             </section>
 
-            {/* Photo Gallery Section */}
-            {event.gallery && event.gallery.length > 0 ? (
-              <section className="border-t-2 border-dashed border-[var(--border-soft)] bg-[var(--surface-page)]">
-                <div className="mx-auto max-w-7xl space-y-6 px-4 py-14 sm:px-6 lg:px-8">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      <Camera className="h-6 w-6 text-[var(--accent-strong)]" />
-                      <h2 className="font-display text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)] sm:text-3xl">
-                        Event Photo Gallery
-                      </h2>
-                    </div>
-                    <span className="rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3 py-1 text-xs font-bold text-[var(--text-primary)] shadow-brutal-xs">
-                      {event.gallery.length} {event.gallery.length === 1 ? 'photo' : 'photos'}
-                    </span>
-                  </div>
+            {/* Winners & Prize Recipients Section */}
+            {(() => {
+              const winners = (event.winners || event.customFormDefinition?.winners || []) as EventWinner[];
+              if (!winners || winners.length === 0) return null;
 
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
-                    {event.gallery.map((img, idx) => (
-                      <button
-                        key={img.publicId || idx}
-                        type="button"
-                        onClick={() => setActiveGalleryEvent(event)}
-                        className="group relative aspect-square cursor-pointer overflow-hidden rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] shadow-brutal-xs transition-all duration-200 hover:-translate-y-1"
-                        aria-label={`View photo ${idx + 1}`}
-                      >
-                        <img src={img.url} alt={`Gallery ${idx + 1}`} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
-                      </button>
-                    ))}
+              return (
+                <section className="border-t-2 border-dashed border-[var(--border-soft)] bg-[var(--surface-page)]">
+                  <div className="mx-auto max-w-7xl space-y-6 px-4 py-14 sm:px-6 lg:px-8">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-amber-500 bg-amber-400 text-amber-950 shadow-brutal-xs">
+                          <Trophy className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <h2 className="font-display text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)] sm:text-3xl">
+                            Winners &amp; Prize Recipients
+                          </h2>
+                          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                            Honoring excellence and podium finishers for {event.title}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="rounded-full border-2 border-[var(--border-strong)] bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-800 dark:text-amber-300 shadow-brutal-xs self-start sm:self-auto">
+                        {winners.length} {winners.length === 1 ? 'Winner' : 'Winners'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {winners.map((winner, idx) => {
+                        const is1st = winner.position === 1;
+                        const is2nd = winner.position === 2;
+                        const is3rd = winner.position === 3;
+
+                        const cardBorder = is1st
+                          ? 'border-amber-500 shadow-brutal-sm'
+                          : is2nd
+                          ? 'border-slate-400 shadow-brutal-xs'
+                          : is3rd
+                          ? 'border-amber-700 shadow-brutal-xs'
+                          : 'border-[var(--border-strong)] shadow-brutal-xs';
+
+                        const badgeStyle = is1st
+                          ? 'bg-amber-400 text-amber-950 border-amber-600'
+                          : is2nd
+                          ? 'bg-slate-300 text-slate-900 border-slate-500'
+                          : is3rd
+                          ? 'bg-amber-600 text-white border-amber-800'
+                          : 'bg-purple-200 text-purple-900 border-purple-400';
+
+                        const Icon = is1st ? Trophy : is2nd ? Medal : is3rd ? Award : Sparkles;
+
+                        return (
+                          <div
+                            key={winner.id || idx}
+                            className={`flex flex-col justify-between rounded-3xl border-2 ${cardBorder} bg-[var(--surface-card)] p-5 space-y-4`}
+                          >
+                            <div className="space-y-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-0.5 text-xs font-black uppercase tracking-wider ${badgeStyle}`}>
+                                  <Icon className="h-3.5 w-3.5" />
+                                  <span>{winner.title || `Position ${winner.position}`}</span>
+                                </span>
+                              </div>
+
+                              {winner.photoUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveWinnerPhoto({ url: winner.photoUrl!, title: winner.title, name: winner.name })}
+                                  className="group relative w-full aspect-video rounded-2xl overflow-hidden border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] cursor-pointer"
+                                >
+                                  <img
+                                    src={winner.photoUrl}
+                                    alt={winner.name}
+                                    className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                                  />
+                                  <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold">
+                                    <span>Click to view photo</span>
+                                  </div>
+                                </button>
+                              )}
+
+                              <div>
+                                <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                                  {winner.name}
+                                </h3>
+                                {winner.prize && (
+                                  <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">
+                                    <Award className="h-4 w-4 shrink-0" />
+                                    <span>{winner.prize}</span>
+                                  </p>
+                                )}
+                                {winner.description && (
+                                  <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                                    {winner.description}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              </section>
-            ) : event.status === 'COMPLETED' ? (
-              <section className="border-t-2 border-dashed border-[var(--border-soft)] bg-[var(--surface-page)]">
-                <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-                  <div className="rounded-3xl border-2 border-dashed border-[var(--border-soft)] bg-[var(--surface-card)] p-8 text-center shadow-brutal-xs">
-                    <Camera className="mx-auto h-10 w-10 text-[var(--text-secondary)] opacity-60" />
-                    <h3 className="font-campus mt-3 text-xl font-bold uppercase tracking-tight text-[var(--text-primary)]">
-                      Photo Gallery
-                    </h3>
-                    <p className="mx-auto mt-1 max-w-md text-xs text-[var(--text-secondary)]">
-                      Photos for this completed event have not been uploaded by the organizer yet. Check back soon!
-                    </p>
+                </section>
+              );
+            })()}
+
+            {/* Photo Gallery Section */}
+            {(() => {
+              const albumUrl = (event.photosAlbumUrl || event.customFormDefinition?.photosAlbumUrl || '') as string;
+              const hasGallery = event.gallery && event.gallery.length > 0;
+
+              if (!hasGallery && !albumUrl && event.status !== 'COMPLETED') return null;
+
+              return (
+                <section className="border-t-2 border-dashed border-[var(--border-soft)] bg-[var(--surface-page)]">
+                  <div className="mx-auto max-w-7xl space-y-6 px-4 py-14 sm:px-6 lg:px-8">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <Camera className="h-6 w-6 text-[var(--accent-strong)]" />
+                        <div>
+                          <h2 className="font-display text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)] sm:text-3xl">
+                            Event Photo Gallery
+                          </h2>
+                          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                            Browse captured memories and moments from the event
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        {albumUrl && (
+                          <a
+                            href={albumUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-2 rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-4 py-2 text-xs font-bold text-[var(--text-primary)] shadow-brutal-xs hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all"
+                          >
+                            <Camera className="h-4 w-4 text-amber-500" />
+                            <span>View Full Album on Google Photos</span>
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+
+                        {hasGallery && (
+                          <span className="rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-card)] px-3 py-1 text-xs font-bold text-[var(--text-primary)] shadow-brutal-xs">
+                            {event.gallery!.length} {event.gallery!.length === 1 ? 'photo' : 'photos'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {hasGallery ? (
+                      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                        {event.gallery!.map((img, idx) => (
+                          <button
+                            key={img.publicId || idx}
+                            type="button"
+                            onClick={() => setActiveGalleryEvent(event)}
+                            className="group relative aspect-square cursor-pointer overflow-hidden rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--surface-tile)] shadow-brutal-xs transition-all duration-200 hover:-translate-y-1"
+                            aria-label={`View photo ${idx + 1}`}
+                          >
+                            <img src={img.url} alt={`Gallery ${idx + 1}`} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                          </button>
+                        ))}
+                      </div>
+                    ) : event.status === 'COMPLETED' ? (
+                      <div className="rounded-3xl border-2 border-dashed border-[var(--border-soft)] bg-[var(--surface-card)] p-8 text-center shadow-brutal-xs">
+                        <Camera className="mx-auto h-10 w-10 text-[var(--text-secondary)] opacity-60" />
+                        <h3 className="font-campus mt-3 text-xl font-bold uppercase tracking-tight text-[var(--text-primary)]">
+                          Photo Gallery
+                        </h3>
+                        <p className="mx-auto mt-1 max-w-md text-xs text-[var(--text-secondary)]">
+                          {albumUrl
+                            ? 'High-resolution photos are available via the Google Photos link above.'
+                            : 'Photos for this completed event have not been uploaded by the organizer yet. Check back soon!'}
+                        </p>
+                      </div>
+                    ) : null}
                   </div>
-                </div>
-              </section>
-            ) : null}
+                </section>
+              );
+            })()}
           </>
         )}
 
@@ -1081,6 +1224,46 @@ export function EventDetailPageClient({ slug, eventId, clubId: propClubId }: Eve
         {/* Gallery Lightbox */}
         {activeGalleryEvent && (
           <GalleryLightbox event={activeGalleryEvent} onClose={() => setActiveGalleryEvent(null)} />
+        )}
+
+        {/* Winner Photo Lightbox Modal */}
+        {activeWinnerPhoto && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+            onClick={() => setActiveWinnerPhoto(null)}
+          >
+            <div
+              className="relative max-w-3xl w-full rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--surface-card)] p-4 shadow-brutal-md space-y-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b-2 border-dashed border-[var(--border-soft)] pb-3">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                    {activeWinnerPhoto.title}
+                  </span>
+                  <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                    {activeWinnerPhoto.name}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveWinnerPhoto(null)}
+                  className="rounded-xl border-2 border-[var(--border-strong)] p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-tile)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                  aria-label="Close photo"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="relative aspect-video w-full rounded-2xl overflow-hidden border-2 border-[var(--border-strong)] bg-black/5">
+                <img
+                  src={activeWinnerPhoto.url}
+                  alt={activeWinnerPhoto.name}
+                  className="h-full w-full object-contain"
+                />
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </PublicLayout>

@@ -376,6 +376,20 @@ export async function deleteEventGalleryImage(eventId: string, publicId: string)
   return response.data;
 }
 
+export async function uploadWinnerPhoto(eventId: string, formData: FormData): Promise<{ success: boolean; photoUrl: string; photoPublicId: string }> {
+  const response = await apiClient.post(`/admin/events/${eventId}/winners/photo`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+}
+
+export async function deleteWinnerPhoto(eventId: string, publicId: string) {
+  const response = await apiClient.delete(
+    `/admin/events/${eventId}/winners/photo/${encodeURIComponent(publicId)}`
+  );
+  return response.data;
+}
+
 // ============================================================================
 // Event Attendees API
 // ============================================================================

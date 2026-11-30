@@ -96,6 +96,8 @@ const serializeEvent = (event, gallery = null) => {
     registrationUrl: event.registrationUrl || null,
     registrationMode: event.registrationMode || 'INTERNAL',
     customFormDefinition: event.customFormDefinition || null,
+    photosAlbumUrl: event.photosAlbumUrl || event.customFormDefinition?.photosAlbumUrl || null,
+    winners: event.winners || event.customFormDefinition?.winners || [],
     registrationDeadline: event.registrationDeadline || null,
     createdAt: event.createdAt,
     updatedAt: event.updatedAt,

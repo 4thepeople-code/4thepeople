@@ -64,6 +64,9 @@ const serializeEvent = (event, gallery = []) => {
     coverImage,
     gallery: formattedGallery,
     registrationUrl: event.registrationUrl || null,
+    customFormDefinition: event.customFormDefinition || null,
+    photosAlbumUrl: event.photosAlbumUrl || event.customFormDefinition?.photosAlbumUrl || null,
+    winners: event.winners || event.customFormDefinition?.winners || [],
     createdAt: event.createdAt,
     updatedAt: event.updatedAt,
   };
@@ -626,5 +629,69 @@ exports.deleteEventGalleryImage = asyncHandler(async (req, res) => {
     success: true,
     message: 'Event gallery image deleted successfully',
     event: serializeEvent(eventView, gallery),
+  });
+});
+
+/**
+ * POST /admin/events/:eventId/winners/photo
+ */
+exports.uploadWinnerPhoto = asyncHandler(async (req, res) => {
+  if (!req.collegeId) {
+    throw new AppError('Tenant context required: request must be routed through a college subdomain', 400);
+  }
+
+  if (!req.file) {
+    throw new AppError("A winner photo is required in the 'photo' field", 400);
+  }
+
+  const { eventId } = req.params;
+  validateUUID(eventId, 'event ID');
+
+  // Verify event belongs to tenant
+  await withTenant(req.collegeId, async (tx) => {
+    const event = await tx.event.findFirst({
+      where: { id: eventId, collegeId: req.collegeId },
+      select: { id: true },
+    });
+    if (!event) throw new AppError('Event not found', 404);
+  });
+
+  const uploadResult = await uploadBuffer(req.file.buffer, `events/${eventId}/winners`);
+
+  res.status(200).json({
+    success: true,
+    message: 'Winner photo uploaded successfully',
+    photoUrl: uploadResult.url,
+    photoPublicId: uploadResult.publicId,
+  });
+});
+
+/**
+ * DELETE /admin/events/:eventId/winners/photo/:publicId
+ */
+exports.deleteWinnerPhoto = asyncHandler(async (req, res) => {
+  if (!req.collegeId) {
+    throw new AppError('Tenant context required: request must be routed through a college subdomain', 400);
+  }
+
+  const { eventId, publicId } = req.params;
+  validateUUID(eventId, 'event ID');
+
+  try {
+    await deleteAsset(publicId);
+  } catch (e) {
+    logOrphanCleanupFailure({
+      publicId,
+      action: 'cleanup_deleted_winner_photo',
+      entityType: 'event',
+      entityId: eventId,
+      collegeId: req.collegeId,
+      error: e.message || String(e),
+    });
+  }
+
+  res.status(200).json({
+    success: true,
+    message: 'Winner photo removed successfully',
   });
 });

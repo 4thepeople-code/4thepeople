@@ -145,9 +145,24 @@ export interface TeamRegistrationPayload {
   teamMembers: TeamMember[];
 }
 
+export interface EventWinner {
+  id: string;
+  position: number;
+  title: string;
+  name: string;
+  rollNumber?: string;
+  department?: string;
+  prize?: string;
+  description?: string;
+  photoUrl?: string;
+  photoPublicId?: string;
+}
+
 export interface CustomFormDefinition {
   fields?: CustomFormField[];
   teamSettings?: TeamSettings | null;
+  photosAlbumUrl?: string | null;
+  winners?: EventWinner[];
 }
 
 export type EventVisibility = 'COLLEGE' | 'PUBLIC';
@@ -181,6 +196,8 @@ export interface Event {
   currency?: string;
   ticketPrice?: number | string | null;
   customFormDefinition?: CustomFormDefinition | null;
+  photosAlbumUrl?: string | null;
+  winners?: EventWinner[];
   coverImageUrl?: string | null;
   coverUrl?: string | null;
   bannerUrl?: string | null;

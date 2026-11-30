@@ -38,6 +38,16 @@ export function PlatformAdminLayout({
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [authTimedOut, setAuthTimedOut] = useState(false);
+
+  // Safety timer: Never block the screen on loading for more than 4 seconds
+  useEffect(() => {
+    if (!authLoading) return;
+    const timer = setTimeout(() => {
+      setAuthTimedOut(true);
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [authLoading]);
 
   // Prevent background scrolling when mobile navigation drawer is open (declared at top before early returns)
   useEffect(() => {
@@ -68,8 +78,8 @@ export function PlatformAdminLayout({
     }
   };
 
-  // 1. Session verification loading state
-  if (authLoading) {
+  // 1. Session verification loading state (with fallback safety timer)
+  if (authLoading && !authTimedOut) {
     return (
       <div className="dashboard-scope min-h-screen flex items-center justify-center bg-[var(--bg)] text-[var(--ink)]">
         <div className="text-center space-y-3 p-8">

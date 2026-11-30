@@ -16,6 +16,8 @@ import {
   deleteEventCover,
   uploadEventGallery,
   deleteEventGalleryImage,
+  uploadWinnerPhoto,
+  deleteWinnerPhoto,
 } from '@/lib/api/manager';
 import { apiClient } from '@/lib/api/axios';
 import ManagerLayout from '@/components/manager/ManagerLayout';
@@ -23,7 +25,7 @@ import { EventHero } from '@/components/manager/EventHero';
 import { EventCertificatesSection } from '@/components/manager/certificates/EventCertificatesSection';
 import { Modal } from '@/components/common/Modal';
 import { DateTimePicker } from '@/components/common/DateTimePicker';
-import type { EventVisibility } from '@/types/models';
+import type { EventVisibility, EventWinner } from '@/types/models';
 import {
   ArrowLeft,
   Calendar,
@@ -49,6 +51,13 @@ import {
   X,
   ChevronDown,
   RefreshCw,
+  Trophy,
+  Medal,
+  Award,
+  Sparkles,
+  Link2,
+  Camera,
+  Edit3,
 } from 'lucide-react';
 
 export interface ManagerEventDetailClientProps {
@@ -276,7 +285,30 @@ export function ManagerEventDetailClient({
 
   // Gallery Upload State
   const [galleryUploading, setGalleryUploading] = useState(false);
+  const [galleryUploadProgress, setGalleryUploadProgress] = useState<string | null>(null);
+  const [isGalleryDragging, setIsGalleryDragging] = useState(false);
   const [deletingPublicId, setDeletingPublicId] = useState<string | null>(null);
+
+  // Google Photos Album Link State
+  const existingAlbumUrl = (event?.photosAlbumUrl || event?.customFormDefinition?.photosAlbumUrl || '') as string;
+  const [albumUrlInput, setAlbumUrlInput] = useState<string | null>(null);
+  const [savingAlbumUrl, setSavingAlbumUrl] = useState(false);
+
+  // Winners & Prizes State
+  const rawWinners = (event?.winners || event?.customFormDefinition?.winners || []) as EventWinner[];
+  const [winnerModalOpen, setWinnerModalOpen] = useState(false);
+  const [editingWinner, setEditingWinner] = useState<EventWinner | null>(null);
+  const [winnerPosition, setWinnerPosition] = useState<number>(1);
+  const [winnerTitle, setWinnerTitle] = useState('');
+  const [winnerName, setWinnerName] = useState('');
+  const [winnerPrize, setWinnerPrize] = useState('');
+  const [winnerDescription, setWinnerDescription] = useState('');
+  const [winnerPhotoUrl, setWinnerPhotoUrl] = useState('');
+  const [winnerPhotoPublicId, setWinnerPhotoPublicId] = useState('');
+  const [winnerPhotoUploading, setWinnerPhotoUploading] = useState(false);
+  const [isWinnerPhotoDragging, setIsWinnerPhotoDragging] = useState(false);
+  const [savingWinner, setSavingWinner] = useState(false);
+  const [deletingWinnerId, setDeletingWinnerId] = useState<string | null>(null);
 
   // Confirmation Modals State
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
@@ -488,25 +520,35 @@ export function ManagerEventDetailClient({
     }
   };
 
-  // Multi-image Gallery Upload
-  const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-
-    if (files.length > 10) {
-      showToast('You can upload a maximum of 10 gallery images at once.', true);
+  // Multi-image Gallery Upload (Chunked batching for unlimited photos)
+  const uploadPhotoFiles = async (files: File[]) => {
+    const validFiles = files.filter((f) => f.type.startsWith('image/'));
+    if (validFiles.length === 0) {
+      showToast('Please select valid image files to upload.', true);
       return;
     }
 
-    const formData = new FormData();
-    files.forEach((file) => {
-      formData.append('images', file);
-    });
+    const BATCH_SIZE = 20; // Safe chunk size for upload payloads
+    const totalFiles = validFiles.length;
+    setGalleryUploading(true);
 
     try {
-      setGalleryUploading(true);
-      await uploadEventGallery(eventId, formData);
-      showToast('Gallery images uploaded!');
+      for (let i = 0; i < totalFiles; i += BATCH_SIZE) {
+        const batch = validFiles.slice(i, i + BATCH_SIZE);
+        const batchProgress = totalFiles > BATCH_SIZE
+          ? `Uploading photos (${i + 1}–${Math.min(i + batch.length, totalFiles)} of ${totalFiles})...`
+          : `Uploading ${totalFiles} ${totalFiles === 1 ? 'photo' : 'photos'}...`;
+        setGalleryUploadProgress(batchProgress);
+
+        const formData = new FormData();
+        batch.forEach((file) => {
+          formData.append('images', file);
+        });
+
+        await uploadEventGallery(eventId, formData);
+      }
+
+      showToast(`Successfully uploaded ${totalFiles} ${totalFiles === 1 ? 'photo' : 'photos'} to the gallery!`);
       queryClient.invalidateQueries({
         queryKey: queryKeys.tenant(slug).events.detail(clubId, eventId),
       });
@@ -517,6 +559,229 @@ export function ManagerEventDetailClient({
       showToast(message, true);
     } finally {
       setGalleryUploading(false);
+      setGalleryUploadProgress(null);
+    }
+  };
+
+  const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    await uploadPhotoFiles(files);
+    e.target.value = '';
+  };
+
+  const handleGalleryDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsGalleryDragging(false);
+    const files = Array.from(e.dataTransfer.files || []);
+    await uploadPhotoFiles(files);
+  };
+
+  const handleGalleryDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsGalleryDragging(true);
+  };
+
+  const handleGalleryDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsGalleryDragging(false);
+  };
+
+  // Google Photos / External Album URL Save
+  const handleSaveAlbumUrl = async () => {
+    try {
+      setSavingAlbumUrl(true);
+      const urlToSave = (albumUrlInput ?? existingAlbumUrl).trim();
+
+      const prevFormDef =
+        event?.customFormDefinition && typeof event.customFormDefinition === 'object'
+          ? (event.customFormDefinition as Record<string, unknown>)
+          : {};
+
+      const nextCustomFormDefinition = {
+        ...prevFormDef,
+        photosAlbumUrl: urlToSave || null,
+      };
+
+      await updateEventMutation.mutateAsync({
+        clubId,
+        eventId,
+        data: {
+          customFormDefinition: nextCustomFormDefinition,
+        } as Parameters<typeof updateEventMutation.mutateAsync>[0]['data'],
+      });
+
+      showToast(urlToSave ? 'Album link saved successfully!' : 'Album link cleared.');
+      setAlbumUrlInput(null);
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.tenant(slug).events.detail(clubId, eventId),
+      });
+    } catch (err: unknown) {
+      const message =
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || 'Failed to save album link.';
+      showToast(message, true);
+    } finally {
+      setSavingAlbumUrl(false);
+    }
+  };
+
+  // Winners Management Handlers
+  const openAddWinnerModal = () => {
+    setEditingWinner(null);
+    setWinnerPosition(rawWinners.length + 1);
+    setWinnerTitle(
+      rawWinners.length === 0
+        ? '1st Place - Winner'
+        : rawWinners.length === 1
+        ? '2nd Place - Runner Up'
+        : rawWinners.length === 2
+        ? '3rd Place'
+        : 'Special Mention'
+    );
+    setWinnerName('');
+    setWinnerPrize('');
+    setWinnerDescription('');
+    setWinnerPhotoUrl('');
+    setWinnerPhotoPublicId('');
+    setWinnerModalOpen(true);
+  };
+
+  const openEditWinnerModal = (w: EventWinner) => {
+    setEditingWinner(w);
+    setWinnerPosition(w.position || 1);
+    setWinnerTitle(w.title || '');
+    setWinnerName(w.name || '');
+    setWinnerPrize(w.prize || '');
+    setWinnerDescription(w.description || '');
+    setWinnerPhotoUrl(w.photoUrl || '');
+    setWinnerPhotoPublicId(w.photoPublicId || '');
+    setWinnerModalOpen(true);
+  };
+
+  const handleWinnerPhotoUploadFile = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      showToast('Please select a valid image file.', true);
+      return;
+    }
+    const formData = new FormData();
+    formData.append('photo', file);
+
+    try {
+      setWinnerPhotoUploading(true);
+      const res = await uploadWinnerPhoto(eventId, formData);
+      setWinnerPhotoUrl(res.photoUrl);
+      setWinnerPhotoPublicId(res.photoPublicId);
+      showToast('Winner photo uploaded!');
+    } catch (err: unknown) {
+      const message =
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || 'Failed to upload winner photo.';
+      showToast(message, true);
+    } finally {
+      setWinnerPhotoUploading(false);
+    }
+  };
+
+  const handleSaveWinner = async () => {
+    if (!winnerTitle.trim() || !winnerName.trim()) {
+      showToast('Winner title/position and recipient name are required.', true);
+      return;
+    }
+
+    try {
+      setSavingWinner(true);
+      const winnerId = editingWinner?.id || `winner_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const newEntry: EventWinner = {
+        id: winnerId,
+        position: winnerPosition,
+        title: winnerTitle.trim(),
+        name: winnerName.trim(),
+        prize: winnerPrize.trim() || undefined,
+        description: winnerDescription.trim() || undefined,
+        photoUrl: winnerPhotoUrl || undefined,
+        photoPublicId: winnerPhotoPublicId || undefined,
+      };
+
+      const updatedWinners = editingWinner
+        ? rawWinners.map((w) => (w.id === editingWinner.id ? newEntry : w))
+        : [...rawWinners, newEntry];
+
+      // Sort by position ascending
+      updatedWinners.sort((a, b) => (a.position || 0) - (b.position || 0));
+
+      const prevFormDef =
+        event?.customFormDefinition && typeof event.customFormDefinition === 'object'
+          ? (event.customFormDefinition as Record<string, unknown>)
+          : {};
+
+      const nextCustomFormDefinition = {
+        ...prevFormDef,
+        winners: updatedWinners,
+      };
+
+      await updateEventMutation.mutateAsync({
+        clubId,
+        eventId,
+        data: {
+          customFormDefinition: nextCustomFormDefinition,
+        } as Parameters<typeof updateEventMutation.mutateAsync>[0]['data'],
+      });
+
+      showToast(editingWinner ? 'Winner updated!' : 'Winner added successfully!');
+      setWinnerModalOpen(false);
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.tenant(slug).events.detail(clubId, eventId),
+      });
+    } catch (err: unknown) {
+      const message =
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || 'Failed to save winner.';
+      showToast(message, true);
+    } finally {
+      setSavingWinner(false);
+    }
+  };
+
+  const handleDeleteWinner = async (w: EventWinner) => {
+    if (!window.confirm(`Remove "${w.name}" from the event winners?`)) return;
+
+    try {
+      setDeletingWinnerId(w.id);
+      const updatedWinners = rawWinners.filter((entry) => entry.id !== w.id);
+
+      const prevFormDef =
+        event?.customFormDefinition && typeof event.customFormDefinition === 'object'
+          ? (event.customFormDefinition as Record<string, unknown>)
+          : {};
+
+      const nextCustomFormDefinition = {
+        ...prevFormDef,
+        winners: updatedWinners,
+      };
+
+      await updateEventMutation.mutateAsync({
+        clubId,
+        eventId,
+        data: {
+          customFormDefinition: nextCustomFormDefinition,
+        } as Parameters<typeof updateEventMutation.mutateAsync>[0]['data'],
+      });
+
+      if (w.photoPublicId) {
+        void deleteWinnerPhoto(eventId, w.photoPublicId).catch(() => {});
+      }
+
+      showToast('Winner removed.');
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.tenant(slug).events.detail(clubId, eventId),
+      });
+    } catch (err: unknown) {
+      const message =
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || 'Failed to remove winner.';
+      showToast(message, true);
+    } finally {
+      setDeletingWinnerId(null);
     }
   };
 
@@ -1021,33 +1286,138 @@ export function ManagerEventDetailClient({
                     <ImageIcon className="h-5 w-5" />
                   </div>
                   <div>
-                    <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink)]">
-                      Photo Gallery
-                    </h2>
+                    <div className="flex items-center gap-2">
+                      <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink)]">
+                        Photo Gallery
+                      </h2>
+                      {gallery.length > 0 && (
+                        <span className="rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--primary)] border border-[var(--primary)]/20">
+                          {gallery.length} {gallery.length === 1 ? 'photo' : 'photos'}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-[var(--ink-soft)]">
-                      Upload photos captured during or after the event
+                      Upload photos captured during or after the event. No upload limits.
                     </p>
                   </div>
                 </div>
 
-                <label className="cursor-pointer inline-flex min-h-10 items-center gap-2 px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white text-xs font-bold rounded-xl shadow-xs transition-colors">
-                  {galleryUploading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Plus className="w-4 h-4" />
-                  )}
-                  <span>Add Photos (Up to 10)</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={handleGalleryUpload}
-                    disabled={galleryUploading}
-                    className="hidden"
-                  />
-                </label>
+                <div className="flex items-center gap-2.5">
+                  <label className="cursor-pointer inline-flex min-h-10 items-center gap-2 px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white text-xs font-bold rounded-xl shadow-xs transition-colors">
+                    {galleryUploading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Plus className="w-4 h-4" />
+                    )}
+                    <span>{galleryUploading ? 'Uploading...' : 'Add Photos'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleGalleryUpload}
+                      disabled={galleryUploading}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
               </div>
 
+              {/* Google Photos / External Shared Album Link Bar */}
+              <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)]/40 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)]">
+                    <Camera className="w-4 h-4 text-amber-500" />
+                    <span>Google Photos / External Album Link</span>
+                  </div>
+                  {(albumUrlInput ?? existingAlbumUrl) && (
+                    <a
+                      href={albumUrlInput ?? existingAlbumUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[var(--primary)] hover:underline"
+                    >
+                      <span>Open Album</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+                <p className="text-xs text-[var(--ink-soft)]">
+                  Paste a link to a shared Google Photos album or drive folder so students and campus visitors can view high-resolution event media.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-soft)]" />
+                    <input
+                      type="url"
+                      value={albumUrlInput ?? existingAlbumUrl}
+                      onChange={(e) => setAlbumUrlInput(e.target.value)}
+                      placeholder="https://photos.app.goo.gl/... or Google Drive folder URL"
+                      className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] pl-9 pr-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSaveAlbumUrl}
+                    disabled={savingAlbumUrl || (albumUrlInput === null && existingAlbumUrl === '')}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[var(--surface)] hover:bg-[var(--primary-soft)] border border-[var(--line)] hover:border-[var(--primary)] text-xs font-bold text-[var(--ink)] rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {savingAlbumUrl ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                    <span>Save Link</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Drag & Drop Upload Zone */}
+              <div
+                onDragOver={handleGalleryDragOver}
+                onDragLeave={handleGalleryDragLeave}
+                onDrop={handleGalleryDrop}
+                className={`relative rounded-2xl border-2 border-dashed p-6 text-center transition-all ${
+                  isGalleryDragging
+                    ? 'border-[var(--primary)] bg-[var(--primary-soft)]/50 scale-[1.01] shadow-md'
+                    : 'border-[var(--line)] hover:border-[var(--primary)]/60 bg-[var(--bg)]/30'
+                }`}
+              >
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleGalleryUpload}
+                  disabled={galleryUploading}
+                  id="gallery-dropzone-input"
+                  className="hidden"
+                />
+                <label htmlFor="gallery-dropzone-input" className="cursor-pointer block space-y-2">
+                  <div className="w-12 h-12 rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20 flex items-center justify-center mx-auto shadow-xs">
+                    {galleryUploading ? (
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                    ) : (
+                      <Upload className="w-6 h-6" />
+                    )}
+                  </div>
+                  <div>
+                    <p className="text-xs sm:text-sm font-bold text-[var(--ink)]">
+                      {galleryUploading
+                        ? (galleryUploadProgress || 'Uploading gallery photos...')
+                        : isGalleryDragging
+                        ? 'Drop photos here to upload'
+                        : 'Drag & drop photos here, or click to browse'}
+                    </p>
+                    <p className="text-xs text-[var(--ink-soft)] mt-0.5">
+                      Upload multiple images simultaneously. PNG, JPG, WEBP accepted.
+                    </p>
+                  </div>
+                </label>
+
+                {galleryUploadProgress && (
+                  <div className="mt-3 flex items-center justify-center gap-2 text-xs font-bold text-[var(--primary)]">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>{galleryUploadProgress}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Gallery Grid */}
               {gallery.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--bg)]/50 p-8 text-center">
                   <ImageIcon className="w-8 h-8 text-[var(--ink-soft)]/50 mx-auto mb-2" />
@@ -1055,7 +1425,7 @@ export function ManagerEventDetailClient({
                     No photos in gallery yet
                   </p>
                   <p className="text-xs text-[var(--ink-soft)] mt-1">
-                    Upload event photos to allow campus visitors to view the gallery on public event pages.
+                    Upload event photos or drag files directly into the box above to showcase the event.
                   </p>
                 </div>
               ) : (
@@ -1088,6 +1458,346 @@ export function ManagerEventDetailClient({
                 </div>
               )}
             </div>
+
+            {/* Section 4: Prizes & Winners Management */}
+            <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 lg:p-8 space-y-6 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--line)] pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                    <Trophy className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="font-display text-lg font-bold tracking-tight text-[var(--ink)]">
+                        Prizes & Winners
+                      </h2>
+                      {rawWinners.length > 0 && (
+                        <span className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-400 border border-amber-500/20">
+                          {rawWinners.length} {rawWinners.length === 1 ? 'winner' : 'winners'}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[var(--ink-soft)]">
+                      Upload winner photos and award citations for podium finishers, teams, or special honorees.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={openAddWinnerModal}
+                  className="cursor-pointer inline-flex min-h-10 items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Winner / Prize</span>
+                </button>
+              </div>
+
+              {rawWinners.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--bg)]/50 p-8 text-center">
+                  <Trophy className="w-8 h-8 text-amber-500/50 mx-auto mb-2" />
+                  <p className="text-sm font-bold text-[var(--ink)] font-display">
+                    No winners or prizes recorded yet
+                  </p>
+                  <p className="text-xs text-[var(--ink-soft)] mt-1 max-w-md mx-auto">
+                    Highlight event champions, runner-ups, and special prizes with photos and award details on the public event page.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={openAddWinnerModal}
+                    className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)]/80 text-[var(--primary)] text-xs font-bold rounded-xl border border-[var(--primary)]/20 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add First Winner</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {rawWinners.map((winner) => {
+                    const is1st = winner.position === 1;
+                    const is2nd = winner.position === 2;
+                    const is3rd = winner.position === 3;
+
+                    const badgeStyle = is1st
+                      ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                      : is2nd
+                      ? 'bg-slate-400/10 text-slate-700 dark:text-slate-300 border-slate-400/30'
+                      : is3rd
+                      ? 'bg-amber-700/10 text-amber-800 dark:text-amber-400 border-amber-700/30'
+                      : 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30';
+
+                    const IconComponent = is1st ? Trophy : is2nd ? Medal : is3rd ? Award : Sparkles;
+
+                    return (
+                      <div
+                        key={winner.id}
+                        className="rounded-2xl border border-[var(--line)] bg-[var(--bg)]/50 p-4 space-y-3.5 flex flex-col justify-between shadow-xs hover:border-[var(--primary)]/50 transition-colors"
+                      >
+                        <div className="space-y-3">
+                          {/* Rank Badge & Action Buttons */}
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold border ${badgeStyle}`}>
+                              <IconComponent className="w-3 h-3" />
+                              <span>{winner.title || `Position ${winner.position}`}</span>
+                            </span>
+
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => openEditWinnerModal(winner)}
+                                className="p-1.5 text-[var(--ink-soft)] hover:text-[var(--primary)] hover:bg-[var(--surface)] rounded-lg transition-colors cursor-pointer"
+                                title="Edit Winner"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteWinner(winner)}
+                                disabled={deletingWinnerId === winner.id}
+                                className="p-1.5 text-[var(--ink-soft)] hover:text-rose-600 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
+                                title="Delete Winner"
+                              >
+                                {deletingWinnerId === winner.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Winner Photo */}
+                          {winner.photoUrl ? (
+                            <div className="rounded-xl overflow-hidden border border-[var(--line)] aspect-video bg-[var(--surface)]">
+                              <img
+                                src={winner.photoUrl}
+                                alt={winner.name}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          ) : (
+                            <div className="rounded-xl border border-dashed border-[var(--line)] aspect-video bg-[var(--surface)] flex flex-col items-center justify-center text-[var(--ink-soft)]/50 p-4">
+                              <IconComponent className="w-8 h-8 mb-1" />
+                              <span className="text-xs">No photo uploaded</span>
+                            </div>
+                          )}
+
+                          {/* Winner Details */}
+                          <div>
+                            <h3 className="font-display text-base font-bold text-[var(--ink)]">
+                              {winner.name}
+                            </h3>
+                            {winner.prize && (
+                              <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-0.5">
+                                <Award className="w-3 h-3 shrink-0" />
+                                <span>{winner.prize}</span>
+                              </p>
+                            )}
+                            {winner.description && (
+                              <p className="text-xs text-[var(--ink-soft)] mt-1.5 line-clamp-2">
+                                {winner.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Modal: Add / Edit Winner */}
+            <Modal
+              isOpen={winnerModalOpen}
+              onClose={() => setWinnerModalOpen(false)}
+              title={editingWinner ? 'Edit Winner / Prize' : 'Add Winner / Prize'}
+            >
+              <div className="space-y-4 pt-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                      Rank / Position Order
+                    </label>
+                    <select
+                      value={winnerPosition}
+                      onChange={(e) => {
+                        const pos = parseInt(e.target.value, 10) || 1;
+                        setWinnerPosition(pos);
+                        if (!editingWinner) {
+                          if (pos === 1) setWinnerTitle('1st Place - Winner');
+                          else if (pos === 2) setWinnerTitle('2nd Place - Runner Up');
+                          else if (pos === 3) setWinnerTitle('3rd Place');
+                          else setWinnerTitle('Special Award / Prize');
+                        }
+                      }}
+                      className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--primary)] focus:outline-hidden"
+                    >
+                      <option value={1}>1st Place (Gold)</option>
+                      <option value={2}>2nd Place (Silver)</option>
+                      <option value={3}>3rd Place (Bronze)</option>
+                      <option value={4}>4th Place / Special Award</option>
+                      <option value={5}>5th Place / Consolation</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                      Award Title / Category *
+                    </label>
+                    <input
+                      type="text"
+                      value={winnerTitle}
+                      onChange={(e) => setWinnerTitle(e.target.value)}
+                      placeholder="e.g. 1st Place - Champion"
+                      className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                    Winner / Team Name *
+                  </label>
+                  <input
+                    type="text"
+                    value={winnerName}
+                    onChange={(e) => setWinnerName(e.target.value)}
+                    placeholder="e.g. Team CodeCrafters or Alex Morgan"
+                    className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                    Prize / Award Details (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={winnerPrize}
+                    onChange={(e) => setWinnerPrize(e.target.value)}
+                    placeholder="e.g. ₹10,000 Cash Prize + Certificate of Excellence"
+                    className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                    Citation / Description (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={winnerDescription}
+                    onChange={(e) => setWinnerDescription(e.target.value)}
+                    placeholder="Brief description of the project or winning achievement..."
+                    className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden resize-none"
+                  />
+                </div>
+
+                {/* Winner Photo Upload with Drag & Drop */}
+                <div>
+                  <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
+                    Winner Photo (Drag & Drop or Click to Upload)
+                  </label>
+
+                  {winnerPhotoUrl ? (
+                    <div className="relative rounded-2xl overflow-hidden border border-[var(--line)] aspect-video bg-[var(--surface)] group">
+                      <img
+                        src={winnerPhotoUrl}
+                        alt="Winner Preview"
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWinnerPhotoUrl('');
+                          setWinnerPhotoPublicId('');
+                        }}
+                        className="absolute top-2 right-2 p-2 bg-rose-600 hover:bg-rose-700 text-white rounded-full transition shadow-md cursor-pointer"
+                        title="Remove Winner Photo"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsWinnerPhotoDragging(true);
+                      }}
+                      onDragLeave={(e) => {
+                        e.preventDefault();
+                        setIsWinnerPhotoDragging(false);
+                      }}
+                      onDrop={async (e) => {
+                        e.preventDefault();
+                        setIsWinnerPhotoDragging(false);
+                        const file = e.dataTransfer.files?.[0];
+                        if (file) await handleWinnerPhotoUploadFile(file);
+                      }}
+                      className={`relative rounded-2xl border-2 border-dashed p-4 text-center transition-all ${
+                        isWinnerPhotoDragging
+                          ? 'border-amber-500 bg-amber-500/10'
+                          : 'border-[var(--line)] hover:border-amber-500/50 bg-[var(--surface)]'
+                      }`}
+                    >
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (file) await handleWinnerPhotoUploadFile(file);
+                        }}
+                        disabled={winnerPhotoUploading}
+                        id="winner-photo-input"
+                        className="hidden"
+                      />
+                      <label htmlFor="winner-photo-input" className="cursor-pointer block space-y-1.5">
+                        <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center mx-auto">
+                          {winnerPhotoUploading ? (
+                            <Loader2 className="w-5 h-5 animate-spin" />
+                          ) : (
+                            <Upload className="w-5 h-5" />
+                          )}
+                        </div>
+                        <p className="text-xs font-bold text-[var(--ink)]">
+                          {winnerPhotoUploading
+                            ? 'Uploading winner photo...'
+                            : isWinnerPhotoDragging
+                            ? 'Drop photo here'
+                            : 'Drag and drop winner photo, or click to browse'}
+                        </p>
+                        <p className="text-[11px] text-[var(--ink-soft)]">
+                          Upload certificate ceremony or podium photo.
+                        </p>
+                      </label>
+                    </div>
+                  )}
+                </div>
+
+                {/* Modal Footer Actions */}
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--line)]">
+                  <button
+                    type="button"
+                    onClick={() => setWinnerModalOpen(false)}
+                    className="px-4 py-2 border border-[var(--line)] text-xs font-bold text-[var(--ink)] rounded-xl hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveWinner}
+                    disabled={savingWinner || winnerPhotoUploading}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {savingWinner ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                    <span>{editingWinner ? 'Update Winner' : 'Save Winner'}</span>
+                  </button>
+                </div>
+              </div>
+            </Modal>
 
             {/* Section 4: Attendees / Registrations Section */}
             <div

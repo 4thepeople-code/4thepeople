@@ -33,10 +33,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
       const isPlatformHost =
         window.location.hostname.startsWith('admin.') ||
-        ((window.location.hostname === 'localhost' ||
-          window.location.hostname === '127.0.0.1' ||
-          window.location.hostname === '4thepeople.in') &&
-          window.location.pathname.startsWith('/admin'));
+        window.location.pathname.startsWith('/admin');
 
       const meEndpoint = isPlatformHost ? '/platform/auth/me' : '/auth/me';
 

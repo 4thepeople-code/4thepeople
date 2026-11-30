@@ -20,6 +20,7 @@ export function getApiBaseUrl(): string {
 
 export const apiClient = axios.create({
   baseURL: getApiBaseUrl(),
+  timeout: 15000, // 15-second timeout prevents indefinite UI hang on cold starts or network stalls
   withCredentials: true, // Send HttpOnly cookies across same-origin and proxy boundaries
   headers: {
     'Content-Type': 'application/json',
