@@ -889,18 +889,46 @@ export function EventDetailPageClient({ slug, eventId, clubId: propClubId }: Eve
                                 </button>
                               )}
 
-                              <div>
+                              <div className="space-y-1">
                                 <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
                                   {winner.name}
                                 </h3>
+
+                                {(winner.rollNumber || winner.collegeName) && (
+                                  <p className="text-xs font-medium text-[var(--text-secondary)]">
+                                    {[winner.rollNumber, winner.collegeName].filter(Boolean).join(' • ')}
+                                  </p>
+                                )}
+
+                                {winner.members && winner.members.length > 0 && (
+                                  <div className="pt-1 flex flex-wrap gap-1.5">
+                                    {winner.members.map((m, i) => (
+                                      <span
+                                        key={i}
+                                        className="rounded-lg border border-[var(--border-soft)] bg-[var(--surface-tile)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]"
+                                      >
+                                        {m.name}{m.rollNumber ? ` (${m.rollNumber})` : ''}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+
                                 {winner.prize && (
-                                  <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">
+                                  <p className="pt-1 flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">
                                     <Award className="h-4 w-4 shrink-0" />
                                     <span>{winner.prize}</span>
                                   </p>
                                 )}
+
+                                {winner.certificateTitle && (
+                                  <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--accent-strong)]">
+                                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                    <span>{winner.certificateTitle}</span>
+                                  </p>
+                                )}
+
                                 {winner.description && (
-                                  <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                                  <p className="pt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
                                     {winner.description}
                                   </p>
                                 )}

@@ -150,9 +150,13 @@ export interface EventWinner {
   position: number;
   title: string;
   name: string;
+  registrationId?: string;
   rollNumber?: string;
   department?: string;
+  collegeName?: string;
+  members?: Array<{ name: string; rollNumber?: string; email?: string }>;
   prize?: string;
+  certificateTitle?: string;
   description?: string;
   photoUrl?: string;
   photoPublicId?: string;

@@ -301,8 +301,16 @@ export function ManagerEventDetailClient({
   const [winnerPosition, setWinnerPosition] = useState<number>(1);
   const [winnerTitle, setWinnerTitle] = useState('');
   const [winnerName, setWinnerName] = useState('');
+  const [winnerRegistrationId, setWinnerRegistrationId] = useState<string | null>(null);
+  const [winnerRollNumber, setWinnerRollNumber] = useState('');
+  const [winnerCollegeName, setWinnerCollegeName] = useState('');
+  const [winnerDepartment, setWinnerDepartment] = useState('');
+  const [winnerMembers, setWinnerMembers] = useState<Array<{ name: string; rollNumber?: string; email?: string }>>([]);
   const [winnerPrize, setWinnerPrize] = useState('');
+  const [winnerCertificateTitle, setWinnerCertificateTitle] = useState('');
   const [winnerDescription, setWinnerDescription] = useState('');
+  const [attendeePickerSearch, setAttendeePickerSearch] = useState('');
+  const [isCustomEntry, setIsCustomEntry] = useState(false);
   const [winnerPhotoUrl, setWinnerPhotoUrl] = useState('');
   const [winnerPhotoPublicId, setWinnerPhotoPublicId] = useState('');
   const [winnerPhotoUploading, setWinnerPhotoUploading] = useState(false);
@@ -628,21 +636,21 @@ export function ManagerEventDetailClient({
   // Winners Management Handlers
   const openAddWinnerModal = () => {
     setEditingWinner(null);
-    setWinnerPosition(rawWinners.length + 1);
-    setWinnerTitle(
-      rawWinners.length === 0
-        ? '1st Place - Winner'
-        : rawWinners.length === 1
-        ? '2nd Place - Runner Up'
-        : rawWinners.length === 2
-        ? '3rd Place'
-        : 'Special Mention'
-    );
+    setWinnerPosition(1);
+    setWinnerTitle('1st Place - Winner');
     setWinnerName('');
+    setWinnerRegistrationId(null);
+    setWinnerRollNumber('');
+    setWinnerCollegeName('');
+    setWinnerDepartment('');
+    setWinnerMembers([]);
     setWinnerPrize('');
+    setWinnerCertificateTitle('');
     setWinnerDescription('');
     setWinnerPhotoUrl('');
     setWinnerPhotoPublicId('');
+    setAttendeePickerSearch('');
+    setIsCustomEntry(false);
     setWinnerModalOpen(true);
   };
 
@@ -651,11 +659,71 @@ export function ManagerEventDetailClient({
     setWinnerPosition(w.position || 1);
     setWinnerTitle(w.title || '');
     setWinnerName(w.name || '');
+    setWinnerRegistrationId(w.registrationId || null);
+    setWinnerRollNumber(w.rollNumber || '');
+    setWinnerCollegeName(w.collegeName || '');
+    setWinnerDepartment(w.department || '');
+    setWinnerMembers(w.members || []);
     setWinnerPrize(w.prize || '');
+    setWinnerCertificateTitle(w.certificateTitle || '');
     setWinnerDescription(w.description || '');
     setWinnerPhotoUrl(w.photoUrl || '');
     setWinnerPhotoPublicId(w.photoPublicId || '');
+    setAttendeePickerSearch('');
+    setIsCustomEntry(!w.registrationId);
     setWinnerModalOpen(true);
+  };
+
+  const handleSelectAttendeeForWinner = (reg: NonNullable<typeof attendeesData>['registrations'][number]) => {
+    const ext = reg as unknown as {
+      teamName?: string | null;
+      team?: { name?: string | null; members?: Array<{ name: string; rollNumber?: string; email?: string }> } | null;
+      user?: { name?: string; rollNumber?: string; department?: { name?: string } } | null;
+    };
+    const answers = (reg.formAnswers || {}) as Record<string, unknown>;
+    const teamLeader = (
+      answers.teamLeader && typeof answers.teamLeader === 'object' ? answers.teamLeader : {}
+    ) as Record<string, unknown>;
+    const rawTeamMembers = Array.isArray(answers.teamMembers)
+      ? (answers.teamMembers as Array<Record<string, unknown>>)
+      : [];
+
+    const isTeam = Boolean(ext.teamName || ext.team?.name || answers.teamName || rawTeamMembers.length > 0);
+    const displayName =
+      ext.teamName ||
+      ext.team?.name ||
+      (answers.teamName as string) ||
+      reg.participantName ||
+      reg.user?.name ||
+      '';
+
+    const membersList: Array<{ name: string; rollNumber?: string; email?: string }> = [];
+    if (isTeam) {
+      if (teamLeader.name) {
+        membersList.push({
+          name: String(teamLeader.name) + ' (Lead)',
+          rollNumber: teamLeader.rollNumber ? String(teamLeader.rollNumber) : undefined,
+          email: teamLeader.email ? String(teamLeader.email) : undefined,
+        });
+      }
+      rawTeamMembers.forEach((m) => {
+        if (m.name) {
+          membersList.push({
+            name: String(m.name),
+            rollNumber: m.rollNumber ? String(m.rollNumber) : undefined,
+            email: m.email ? String(m.email) : undefined,
+          });
+        }
+      });
+    }
+
+    setWinnerRegistrationId(reg.id);
+    setWinnerName(displayName);
+    setWinnerRollNumber(reg.participantRollNumber || ext.user?.rollNumber || (teamLeader.rollNumber as string) || '');
+    setWinnerCollegeName(reg.participantCollegeName || (teamLeader.collegeName as string) || '');
+    setWinnerDepartment(ext.user?.department?.name || '');
+    setWinnerMembers(membersList);
+    setIsCustomEntry(false);
   };
 
   const handleWinnerPhotoUploadFile = async (file: File) => {
@@ -696,7 +764,13 @@ export function ManagerEventDetailClient({
         position: winnerPosition,
         title: winnerTitle.trim(),
         name: winnerName.trim(),
+        registrationId: winnerRegistrationId || undefined,
+        rollNumber: winnerRollNumber.trim() || undefined,
+        collegeName: winnerCollegeName.trim() || undefined,
+        department: winnerDepartment.trim() || undefined,
+        members: winnerMembers.length > 0 ? winnerMembers : undefined,
         prize: winnerPrize.trim() || undefined,
+        certificateTitle: winnerCertificateTitle.trim() || undefined,
         description: winnerDescription.trim() || undefined,
         photoUrl: winnerPhotoUrl || undefined,
         photoPublicId: winnerPhotoPublicId || undefined,
@@ -706,7 +780,7 @@ export function ManagerEventDetailClient({
         ? rawWinners.map((w) => (w.id === editingWinner.id ? newEntry : w))
         : [...rawWinners, newEntry];
 
-      // Sort by position ascending
+      // Sort by position ascending while keeping all custom / multi-winner entries preserved
       updatedWinners.sort((a, b) => (a.position || 0) - (b.position || 0));
 
       const prevFormDef =
@@ -1583,18 +1657,46 @@ export function ManagerEventDetailClient({
                           )}
 
                           {/* Winner Details */}
-                          <div>
+                          <div className="space-y-1">
                             <h3 className="font-display text-base font-bold text-[var(--ink)]">
                               {winner.name}
                             </h3>
+
+                            {(winner.rollNumber || winner.collegeName) && (
+                              <p className="text-[11px] text-[var(--ink-soft)] font-medium">
+                                {[winner.rollNumber, winner.collegeName].filter(Boolean).join(' • ')}
+                              </p>
+                            )}
+
+                            {winner.members && winner.members.length > 0 && (
+                              <div className="pt-1 flex flex-wrap gap-1">
+                                {winner.members.map((m, i) => (
+                                  <span
+                                    key={i}
+                                    className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--ink-soft)]"
+                                  >
+                                    {m.name}{m.rollNumber ? ` (${m.rollNumber})` : ''}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
                             {winner.prize && (
-                              <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-0.5">
-                                <Award className="w-3 h-3 shrink-0" />
+                              <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1 pt-1">
+                                <Award className="w-3.5 h-3.5 shrink-0" />
                                 <span>{winner.prize}</span>
                               </p>
                             )}
+
+                            {winner.certificateTitle && (
+                              <p className="text-xs font-semibold text-[var(--primary)] flex items-center gap-1">
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                <span>{winner.certificateTitle}</span>
+                              </p>
+                            )}
+
                             {winner.description && (
-                              <p className="text-xs text-[var(--ink-soft)] mt-1.5 line-clamp-2">
+                              <p className="text-xs text-[var(--ink-soft)] pt-1 line-clamp-2">
                                 {winner.description}
                               </p>
                             )}
@@ -1614,10 +1716,11 @@ export function ManagerEventDetailClient({
               title={editingWinner ? 'Edit Winner / Prize' : 'Add Winner / Prize'}
             >
               <div className="space-y-4 pt-2">
+                {/* 1. Rank & Position */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-[var(--ink)] mb-1">
-                      Rank / Position Order
+                      Position / Rank
                     </label>
                     <select
                       value={winnerPosition}
@@ -1628,17 +1731,21 @@ export function ManagerEventDetailClient({
                           if (pos === 1) setWinnerTitle('1st Place - Winner');
                           else if (pos === 2) setWinnerTitle('2nd Place - Runner Up');
                           else if (pos === 3) setWinnerTitle('3rd Place');
+                          else if (pos === 4) setWinnerTitle('Consolation Prize');
                           else setWinnerTitle('Special Award / Prize');
                         }
                       }}
                       className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--primary)] focus:outline-hidden"
                     >
-                      <option value={1}>1st Place (Gold)</option>
-                      <option value={2}>2nd Place (Silver)</option>
-                      <option value={3}>3rd Place (Bronze)</option>
-                      <option value={4}>4th Place / Special Award</option>
-                      <option value={5}>5th Place / Consolation</option>
+                      <option value={1}>1st Place (Gold / Champion)</option>
+                      <option value={2}>2nd Place (Silver / Runner Up)</option>
+                      <option value={3}>3rd Place (Bronze / 2nd Runner Up)</option>
+                      <option value={4}>Consolation Prize</option>
+                      <option value={5}>Special Category / Mention</option>
                     </select>
+                    <p className="text-[10px] text-[var(--ink-soft)] mt-1">
+                      Multiple teams or individuals can share the same position rank.
+                    </p>
                   </div>
 
                   <div>
@@ -1649,38 +1756,251 @@ export function ManagerEventDetailClient({
                       type="text"
                       value={winnerTitle}
                       onChange={(e) => setWinnerTitle(e.target.value)}
-                      placeholder="e.g. 1st Place - Champion"
+                      placeholder="e.g. 1st Place - Champion, Consolation Prize"
                       className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden"
                       required
                     />
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-[var(--ink)] mb-1">
-                    Winner / Team Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={winnerName}
-                    onChange={(e) => setWinnerName(e.target.value)}
-                    placeholder="e.g. Team CodeCrafters or Alex Morgan"
-                    className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden"
-                    required
-                  />
+                {/* 2. Choose from Event Attendees OR Custom Entry */}
+                <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)]/50 p-3.5 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[var(--ink)]">
+                      Recipient / Team Selection
+                    </span>
+                    <div className="flex items-center gap-1 rounded-xl bg-[var(--surface)] p-1 border border-[var(--line)] text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setIsCustomEntry(false)}
+                        className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
+                          !isCustomEntry
+                            ? 'bg-[var(--primary)] text-white'
+                            : 'text-[var(--ink-soft)] hover:text-[var(--ink)]'
+                        }`}
+                      >
+                        Choose from Attendees ({attendeesData?.registrations?.length || 0})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsCustomEntry(true)}
+                        className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
+                          isCustomEntry
+                            ? 'bg-[var(--primary)] text-white'
+                            : 'text-[var(--ink-soft)] hover:text-[var(--ink)]'
+                        }`}
+                      >
+                        Manual Entry
+                      </button>
+                    </div>
+                  </div>
+
+                  {!isCustomEntry ? (
+                    <div className="space-y-2">
+                      {/* Search Attendees */}
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--ink-soft)]" />
+                        <input
+                          type="text"
+                          value={attendeePickerSearch}
+                          onChange={(e) => setAttendeePickerSearch(e.target.value)}
+                          placeholder="Search registered attendees by name, roll number, or team..."
+                          className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] pl-8 pr-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden"
+                        />
+                      </div>
+
+                      {/* Selected Attendee Box */}
+                      {winnerName ? (
+                        <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 flex items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              <span className="text-xs font-bold text-emerald-950 dark:text-emerald-200">
+                                {winnerName}
+                              </span>
+                              {winnerRollNumber && (
+                                <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+                                  ({winnerRollNumber})
+                                </span>
+                              )}
+                            </div>
+                            {winnerCollegeName && (
+                              <p className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 truncate">
+                                {winnerCollegeName}
+                              </p>
+                            )}
+                            {winnerMembers.length > 0 && (
+                              <p className="text-[11px] text-emerald-900 dark:text-emerald-200 pt-0.5">
+                                Team Members: {winnerMembers.map((m) => m.name).join(', ')}
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWinnerRegistrationId(null);
+                              setWinnerName('');
+                              setWinnerRollNumber('');
+                              setWinnerCollegeName('');
+                              setWinnerDepartment('');
+                              setWinnerMembers([]);
+                            }}
+                            className="px-2 py-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 hover:underline shrink-0 cursor-pointer"
+                          >
+                            Change
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="max-h-44 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] divide-y divide-[var(--line)]">
+                          {(() => {
+                            const all = attendeesData?.registrations ?? [];
+                            const q = attendeePickerSearch.trim().toLowerCase();
+                            const matched = q
+                              ? all.filter((r) => {
+                                  const ext = r as unknown as { teamName?: string | null; user?: { rollNumber?: string } | null };
+                                  const name = r.participantName || r.user?.name || '';
+                                  const roll = r.participantRollNumber || ext.user?.rollNumber || '';
+                                  const team = ext.teamName || ((r.formAnswers as Record<string, unknown>)?.teamName as string) || '';
+                                  return (
+                                    name.toLowerCase().includes(q) ||
+                                    roll.toLowerCase().includes(q) ||
+                                    team.toLowerCase().includes(q)
+                                  );
+                                })
+                              : all;
+
+                            if (matched.length === 0) {
+                              return (
+                                <div className="p-4 text-center text-xs text-[var(--ink-soft)]">
+                                  {all.length === 0
+                                    ? 'No registered attendees found for this event yet. You can use Manual Entry.'
+                                    : 'No attendees matching your search.'}
+                                </div>
+                              );
+                            }
+
+                            return matched.map((reg) => {
+                              const ext = reg as unknown as {
+                                teamName?: string | null;
+                                user?: { rollNumber?: string; department?: { name?: string } } | null;
+                              };
+                              const answers = (reg.formAnswers || {}) as Record<string, unknown>;
+                              const isTeam = Boolean(ext.teamName || answers.teamName);
+                              const displayName =
+                                ext.teamName ||
+                                (answers.teamName as string) ||
+                                reg.participantName ||
+                                reg.user?.name ||
+                                'Participant';
+                              const roll = reg.participantRollNumber || ext.user?.rollNumber;
+
+                              return (
+                                <button
+                                  key={reg.id}
+                                  type="button"
+                                  onClick={() => handleSelectAttendeeForWinner(reg)}
+                                  className="w-full p-2.5 text-left hover:bg-[var(--primary-soft)]/50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                      {isTeam && (
+                                        <Users className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                      )}
+                                      <span className="text-xs font-bold text-[var(--ink)] truncate">
+                                        {displayName}
+                                      </span>
+                                      {isTeam && (
+                                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 font-bold border border-amber-500/20">
+                                          Team
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-[11px] text-[var(--ink-soft)] truncate">
+                                      {[roll, reg.participantCollegeName].filter(Boolean).join(' • ')}
+                                    </p>
+                                  </div>
+                                  <span className="text-[11px] font-bold text-[var(--primary)] hover:underline shrink-0">
+                                    Select
+                                  </span>
+                                </button>
+                              );
+                            });
+                          })()}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                          Winner / Team Name *
+                        </label>
+                        <input
+                          type="text"
+                          value={winnerName}
+                          onChange={(e) => setWinnerName(e.target.value)}
+                          placeholder="e.g. Team CodeCrafters or Alex Morgan"
+                          className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden"
+                          required
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                            Roll Number / ID (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={winnerRollNumber}
+                            onChange={(e) => setWinnerRollNumber(e.target.value)}
+                            placeholder="e.g. 21761A0501"
+                            className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                            College / Institution (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={winnerCollegeName}
+                            onChange={(e) => setWinnerCollegeName(e.target.value)}
+                            placeholder="e.g. LBRCE Campus"
+                            className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-[var(--ink)] mb-1">
-                    Prize / Award Details (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={winnerPrize}
-                    onChange={(e) => setWinnerPrize(e.target.value)}
-                    placeholder="e.g. ₹10,000 Cash Prize + Certificate of Excellence"
-                    className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden"
-                  />
+                {/* 3. Prize & Certification Details */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                      Prize / Award (Given by Manager)
+                    </label>
+                    <input
+                      type="text"
+                      value={winnerPrize}
+                      onChange={(e) => setWinnerPrize(e.target.value)}
+                      placeholder="e.g. ₹10,000 Cash Prize + Trophy"
+                      className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                      Certificate / Honor Issued (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={winnerCertificateTitle}
+                      onChange={(e) => setWinnerCertificateTitle(e.target.value)}
+                      placeholder="e.g. Certificate of Excellence"
+                      className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -1691,12 +2011,12 @@ export function ManagerEventDetailClient({
                     rows={2}
                     value={winnerDescription}
                     onChange={(e) => setWinnerDescription(e.target.value)}
-                    placeholder="Brief description of the project or winning achievement..."
+                    placeholder="Brief citation or reason for recognition..."
                     className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-soft)]/60 focus:border-[var(--primary)] focus:outline-hidden resize-none"
                   />
                 </div>
 
-                {/* Winner Photo Upload with Drag & Drop */}
+                {/* 4. Winner Photo Upload with Drag & Drop */}
                 <div>
                   <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
                     Winner Photo (Drag & Drop or Click to Upload)
