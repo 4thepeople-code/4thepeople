@@ -28,9 +28,9 @@ router.delete('/clubs/:clubId/cover', uploadLimiter, validate({ params: clubPara
 router.post('/events/:eventId/cover', uploadLimiter, validate({ params: eventParams }), requireAdminOrEventManager, singleImage('cover'), uploadEventCover);
 router.delete('/events/:eventId/cover', uploadLimiter, validate({ params: eventParams }), requireAdminOrEventManager, deleteEventCover);
 router.post('/events/:eventId/gallery', uploadLimiter, validate({ params: eventParams }), requireAdminOrEventManager, multipleImages('images', 50), uploadEventGallery);
-router.delete('/events/:eventId/gallery/:publicId', uploadLimiter, validate({ params: publicIdParams }), requireAdminOrEventManager, deleteEventGalleryImage);
+router.delete(['/events/:eventId/gallery/:publicId(*)', '/events/:eventId/gallery'], uploadLimiter, validate({ params: eventParams }), requireAdminOrEventManager, deleteEventGalleryImage);
 router.post('/events/:eventId/winners/photo', uploadLimiter, validate({ params: eventParams }), requireAdminOrEventManager, singleImage('photo'), uploadWinnerPhoto);
-router.delete('/events/:eventId/winners/photo/:publicId', uploadLimiter, validate({ params: publicIdParams }), requireAdminOrEventManager, deleteWinnerPhoto);
+router.delete(['/events/:eventId/winners/photo/:publicId(*)', '/events/:eventId/winners/photo'], uploadLimiter, validate({ params: eventParams }), requireAdminOrEventManager, deleteWinnerPhoto);
 router.delete('/events/:eventId', destructiveLimiter, validate({ params: eventParams }), requireAdminOrEventManager, deleteEvent);
 
 module.exports = router;

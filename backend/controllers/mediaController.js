@@ -663,19 +663,30 @@ exports.uploadWinnerPhoto = asyncHandler(async (req, res) => {
     message: 'Winner photo uploaded successfully',
     photoUrl: uploadResult.url,
     photoPublicId: uploadResult.publicId,
+    data: {
+      photoUrl: uploadResult.url,
+      photoPublicId: uploadResult.publicId,
+    },
   });
 });
 
 /**
- * DELETE /admin/events/:eventId/winners/photo/:publicId
+ * DELETE /admin/events/:eventId/winners/photo/:publicId or /admin/events/:eventId/winners/photo?publicId=...
  */
 exports.deleteWinnerPhoto = asyncHandler(async (req, res) => {
   if (!req.collegeId) {
     throw new AppError('Tenant context required: request must be routed through a college subdomain', 400);
   }
 
-  const { eventId, publicId } = req.params;
+  const { eventId } = req.params;
+  const rawPublicId = req.params.publicId || req.query.publicId || req.body?.publicId;
   validateUUID(eventId, 'event ID');
+
+  if (!rawPublicId) {
+    throw new AppError('Cloudinary public ID is required', 400);
+  }
+
+  const publicId = decodePublicId(rawPublicId);
 
   try {
     await deleteAsset(publicId);

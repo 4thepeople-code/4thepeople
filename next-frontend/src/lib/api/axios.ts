@@ -35,6 +35,19 @@ apiClient.interceptors.request.use(
       config.baseURL = '/api';
     }
 
+    // Automatically remove Content-Type for FormData so the browser/fetch attaches
+    // the proper multipart/form-data boundary delimiter.
+    if (config.data instanceof FormData) {
+      if (config.headers) {
+        delete (config.headers as Record<string, unknown>)['Content-Type'];
+        delete (config.headers as Record<string, unknown>)['content-type'];
+        if (typeof (config.headers as { delete?: (k: string) => void }).delete === 'function') {
+          (config.headers as { delete: (k: string) => void }).delete('Content-Type');
+          (config.headers as { delete: (k: string) => void }).delete('content-type');
+        }
+      }
+    }
+
     const token = getStoredToken();
     if (token && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${token}`;

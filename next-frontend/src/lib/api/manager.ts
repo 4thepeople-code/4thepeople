@@ -363,9 +363,7 @@ export async function deleteEventCover(eventId: string) {
 }
 
 export async function uploadEventGallery(eventId: string, formData: FormData) {
-  const response = await apiClient.post(`/admin/events/${eventId}/gallery`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  const response = await apiClient.post(`/admin/events/${eventId}/gallery`, formData);
   return response.data;
 }
 
@@ -376,16 +374,17 @@ export async function deleteEventGalleryImage(eventId: string, publicId: string)
   return response.data;
 }
 
-export async function uploadWinnerPhoto(eventId: string, formData: FormData): Promise<{ success: boolean; photoUrl: string; photoPublicId: string }> {
-  const response = await apiClient.post(`/admin/events/${eventId}/winners/photo`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+export async function uploadWinnerPhoto(
+  eventId: string,
+  formData: FormData
+): Promise<{ success: boolean; photoUrl: string; photoPublicId: string; data?: { photoUrl: string; photoPublicId: string } }> {
+  const response = await apiClient.post(`/admin/events/${eventId}/winners/photo`, formData);
   return response.data;
 }
 
 export async function deleteWinnerPhoto(eventId: string, publicId: string) {
   const response = await apiClient.delete(
-    `/admin/events/${eventId}/winners/photo/${encodeURIComponent(publicId)}`
+    `/admin/events/${eventId}/winners/photo?publicId=${encodeURIComponent(publicId)}`
   );
   return response.data;
 }

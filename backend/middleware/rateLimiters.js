@@ -31,7 +31,7 @@ const inviteLimiter = createLimiter({
 
 const uploadLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
-  limit: 20,
+  limit: 100,
 });
 
 const destructiveLimiter = createLimiter({

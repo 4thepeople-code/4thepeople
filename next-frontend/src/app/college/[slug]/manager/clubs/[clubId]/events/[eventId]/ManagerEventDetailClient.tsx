@@ -731,19 +731,30 @@ export function ManagerEventDetailClient({
       showToast('Please select a valid image file.', true);
       return;
     }
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('Winner photo must be smaller than 5 MB.', true);
+      return;
+    }
     const formData = new FormData();
     formData.append('photo', file);
 
     try {
       setWinnerPhotoUploading(true);
       const res = await uploadWinnerPhoto(eventId, formData);
-      setWinnerPhotoUrl(res.photoUrl);
-      setWinnerPhotoPublicId(res.photoPublicId);
-      showToast('Winner photo uploaded!');
+      const photoUrl = (res as any)?.photoUrl || (res as any)?.data?.photoUrl || '';
+      const photoPublicId = (res as any)?.photoPublicId || (res as any)?.data?.photoPublicId || '';
+
+      if (!photoUrl) {
+        throw new Error('Photo URL not returned by server.');
+      }
+
+      setWinnerPhotoUrl(photoUrl);
+      setWinnerPhotoPublicId(photoPublicId);
+      showToast('Winner photo uploaded successfully!');
     } catch (err: unknown) {
       const message =
         (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || 'Failed to upload winner photo.';
+          ?.message || (err as Error)?.message || 'Failed to upload winner photo.';
       showToast(message, true);
     } finally {
       setWinnerPhotoUploading(false);
@@ -2031,7 +2042,14 @@ export function ManagerEventDetailClient({
                       />
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
+                          if (winnerPhotoPublicId) {
+                            try {
+                              await deleteWinnerPhoto(eventId, winnerPhotoPublicId);
+                            } catch (e) {
+                              console.warn('Failed to delete winner photo asset:', e);
+                            }
+                          }
                           setWinnerPhotoUrl('');
                           setWinnerPhotoPublicId('');
                         }}
@@ -2069,6 +2087,7 @@ export function ManagerEventDetailClient({
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (file) await handleWinnerPhotoUploadFile(file);
+                          e.target.value = '';
                         }}
                         disabled={winnerPhotoUploading}
                         id="winner-photo-input"
