@@ -1,20 +1,22 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import PlatformAdminLayout from '@/components/platform/PlatformAdminLayout';
 import PlatformAdminsTab from '@/components/platform/PlatformAdminsTab';
 import PlatformCollegesTab from '@/components/platform/PlatformCollegesTab';
+import { usePlatformCollegesQuery, usePlatformAdminsQuery } from '@/lib/api/platform';
 import {
   Shield,
-  ShieldCheck,
   Building2,
-  Lock,
+  Users,
   RefreshCw,
   CheckCircle2,
   ExternalLink,
-  Database,
-  Key,
+  Plus,
+  ArrowRight,
+  Sparkles,
 } from 'lucide-react';
 
 export function PlatformAdminDashboardClient() {
@@ -23,10 +25,14 @@ export function PlatformAdminDashboardClient() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshSuccess, setRefreshSuccess] = useState(false);
 
+  // Fetch live counts for colleges and admins
+  const { data: colleges = [], isLoading: collegesLoading, refetch: refetchColleges } = usePlatformCollegesQuery();
+  const { data: admins = [], isLoading: adminsLoading, refetch: refetchAdmins } = usePlatformAdminsQuery();
+
   const handleManualRefresh = async () => {
     try {
       setIsRefreshing(true);
-      await refreshSession();
+      await Promise.all([refreshSession(), refetchColleges(), refetchAdmins()]);
       setRefreshSuccess(true);
       setTimeout(() => setRefreshSuccess(false), 3000);
     } finally {
@@ -34,399 +40,309 @@ export function PlatformAdminDashboardClient() {
     }
   };
 
-  // Known onboarded college tenants in platform database
-  const knownColleges = [
-    {
-      id: '11111111-1111-1111-1111-111111111111',
-      name: 'Lakireddy Bali Reddy College of Engineering',
-      slug: 'lbrce',
-      subdomain: 'lbrce.4thepeople.in',
-      devSubdomain: 'lbrce.localhost:3000',
-      studentEmailDomain: 'lbrce.ac.in',
-      status: 'ACTIVE',
-      rlsIsolated: true,
-    },
-  ];
+  const activeCollegesCount = colleges.filter((c) => c.isActive).length;
 
   return (
     <PlatformAdminLayout activeTab={activeTab} onTabChange={setActiveTab}>
       {/* Tab 1: Platform Overview */}
       {activeTab === 'overview' && (
-        <div className="space-y-8">
-          {/* Welcome & Session Banner */}
-          <div className="bg-gradient-to-r from-purple-900/90 via-indigo-900/90 to-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
-            <div className="absolute right-0 top-0 translate-x-12 -translate-y-8 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="space-y-6 sm:space-y-8">
+          {/* Welcome Banner */}
+          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-8 shadow-xs relative overflow-hidden">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-              <div>
-                <div className="flex items-center space-x-2.5 mb-2">
-                  <span className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-purple-500/30 text-purple-200 rounded-full border border-purple-400/30">
-                    Super-Administrator Active
-                  </span>
-                  <span className="text-xs text-purple-300 font-mono">
-                    Host: admin.4thepeople.in
-                  </span>
+              <div className="space-y-2">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[var(--primary)]/20 bg-[var(--primary-soft)] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--primary)]">
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>Super-Administrator Portal</span>
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                  Platform Operations Command Center
+                <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink)]">
+                  Command Center
                 </h1>
-                <p className="text-xs sm:text-sm text-purple-200/80 mt-1.5 max-w-2xl leading-relaxed">
-                  Authenticated as <strong className="text-white font-mono">{user?.email}</strong>. 
-                  Managing global multi-tenant routing, cryptographic security policies, and PostgreSQL database isolation.
+                <p className="text-xs sm:text-sm text-[var(--ink-soft)] max-w-2xl leading-relaxed">
+                  Welcome back, <strong className="text-[var(--ink)]">{user?.name || user?.email}</strong>.
+                  Manage participating institutions, super-administrator accounts, and collegiate platform settings.
                 </p>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 shrink-0">
                 <button
+                  type="button"
                   onClick={handleManualRefresh}
                   disabled={isRefreshing}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-xl backdrop-blur transition-all disabled:opacity-50 border border-white/10"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-[var(--on-primary)] text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-                  <span>{isRefreshing ? 'Verifying Session...' : 'Verify Session'}</span>
+                  <span>{isRefreshing ? 'Refreshing...' : 'Refresh Data'}</span>
                 </button>
               </div>
             </div>
 
             {refreshSuccess && (
-              <div className="mt-4 p-2.5 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Session verified with backend /api/platform/auth/me: Active and valid.</span>
+              <div className="mt-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Platform data and session successfully updated.</span>
               </div>
             )}
           </div>
 
-          {/* Quick Stat Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {/* Clean Metric Stat Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {/* Card 1: Registered Institutions */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+            <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs hover:shadow-sm transition-shadow">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  Active Institutions
+                <span className="text-xs font-bold text-[var(--ink-soft)] uppercase tracking-wider">
+                  Institutions
                 </span>
-                <div className="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
                   <Building2 className="w-5 h-5" />
                 </div>
               </div>
               <div className="mt-4">
-                <span className="text-2xl font-bold text-slate-900 dark:text-white">
-                  {knownColleges.length}
+                <span className="font-display text-3xl font-extrabold text-[var(--ink)]">
+                  {collegesLoading ? '…' : colleges.length}
                 </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 ml-2">
-                  Colleges Onboarded
-                </span>
+                <p className="text-xs text-[var(--ink-soft)] mt-1">
+                  {activeCollegesCount} active {activeCollegesCount === 1 ? 'campus' : 'campuses'}
+                </p>
               </div>
-              <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>LBRCE Tenant Operating</span>
+              <div className="mt-4 pt-3 border-t border-[var(--line)] flex items-center justify-between text-xs font-semibold text-[var(--primary)]">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('colleges')}
+                  className="hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Manage Institutions</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
 
-            {/* Card 2: Multi-Factor Authentication */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+            {/* Card 2: Super-Administrators */}
+            <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs hover:shadow-sm transition-shadow">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  MFA Enforcement
+                <span className="text-xs font-bold text-[var(--ink-soft)] uppercase tracking-wider">
+                  Super-Admins
                 </span>
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                  <ShieldCheck className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
+                  <Users className="w-5 h-5" />
                 </div>
               </div>
               <div className="mt-4">
-                <span className="text-2xl font-bold text-slate-900 dark:text-white">
-                  RFC 6238
+                <span className="font-display text-3xl font-extrabold text-[var(--ink)]">
+                  {adminsLoading ? '…' : admins.length}
                 </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 ml-2">
-                  TOTP 2FA
-                </span>
+                <p className="text-xs text-[var(--ink-soft)] mt-1">
+                  Authorized platform administrators
+                </p>
               </div>
-              <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Anti-Replay Cache Active</span>
+              <div className="mt-4 pt-3 border-t border-[var(--line)] flex items-center justify-between text-xs font-semibold text-[var(--primary)]">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('admins')}
+                  className="hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Manage Admins</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
 
-            {/* Card 3: Database Isolation */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+            {/* Card 3: Platform Status */}
+            <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs hover:shadow-sm transition-shadow">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  Database Isolation
+                <span className="text-xs font-bold text-[var(--ink-soft)] uppercase tracking-wider">
+                  Platform Status
                 </span>
-                <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                  <Database className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                  <CheckCircle2 className="w-5 h-5" />
                 </div>
               </div>
               <div className="mt-4">
-                <span className="text-2xl font-bold text-slate-900 dark:text-white">
-                  Postgres RLS
-                </span>
-              </div>
-              <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-blue-600 dark:text-blue-400 flex items-center gap-1 font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>platform_ops Role (RLS Bypass)</span>
-              </div>
-            </div>
-
-            {/* Card 4: Session Cookie Security */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  Session Boundary
-                </span>
-                <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                  <Lock className="w-5 h-5" />
+                <div className="flex items-center gap-2">
+                  <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="font-display text-2xl font-extrabold text-[var(--ink)]">
+                    Operational
+                  </span>
                 </div>
+                <p className="text-xs text-[var(--ink-soft)] mt-1">
+                  All platform services active
+                </p>
               </div>
-              <div className="mt-4">
-                <span className="text-2xl font-bold text-slate-900 dark:text-white">
-                  Host-Only
-                </span>
-              </div>
-              <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-indigo-600 dark:text-indigo-400 flex items-center gap-1 font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>yuva_platform_token (Strict)</span>
+              <div className="mt-4 pt-3 border-t border-[var(--line)] text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+                <span>Healthy · Ready for operations</span>
               </div>
             </div>
           </div>
 
-          {/* Platform System Architecture Status */}
+          {/* Two-Column Layout */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left 2 Cols: Active Institutions Summary */}
-            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
+            {/* Left 2 Cols: Onboarded Institutions List */}
+            <div className="lg:col-span-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-xs">
               <div className="flex items-center justify-between mb-5">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                    Onboarded Institution Tenants
+                  <h2 className="font-display text-lg font-bold text-[var(--ink)]">
+                    Onboarded Institutions
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Tenant partition mapping and verified domain routing.
+                  <p className="text-xs text-[var(--ink-soft)] mt-0.5">
+                    Colleges and universities currently on the 4thepeople platform.
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setActiveTab('colleges')}
-                  className="text-xs font-semibold text-purple-600 dark:text-purple-400 hover:text-purple-700 flex items-center gap-1"
+                  className="text-xs font-bold text-[var(--primary)] hover:underline flex items-center gap-1 cursor-pointer"
                 >
-                  <span>View Details</span>
-                  <ExternalLink className="w-3 h-3" />
+                  <span>View All ({colleges.length})</span>
+                  <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
 
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {knownColleges.map((col) => (
-                  <div key={col.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-start space-x-3">
-                      <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0 mt-0.5">
-                        <Building2 className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="flex items-center space-x-2">
-                          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                            {col.name}
-                          </h3>
-                          <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 rounded border border-emerald-200 dark:border-emerald-800">
-                            {col.status}
-                          </span>
+              {collegesLoading ? (
+                <div className="py-8 text-center text-xs text-[var(--ink-soft)]">
+                  Loading institutions...
+                </div>
+              ) : colleges.length === 0 ? (
+                <div className="py-8 text-center text-xs text-[var(--ink-soft)]">
+                  No institutions onboarded yet. Click below to add one.
+                </div>
+              ) : (
+                <div className="divide-y divide-[var(--line)]">
+                  {colleges.slice(0, 5).map((col) => (
+                    <div
+                      key={col.id}
+                      className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="flex items-start space-x-3">
+                        <div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5">
+                          <Building2 className="w-5 h-5" />
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono">
-                          <span>subdomain: <strong>{col.subdomain}</strong></span>
-                          <span>&bull;</span>
-                          <span>domain: <strong>@{col.studentEmailDomain}</strong></span>
+                        <div>
+                          <div className="flex items-center space-x-2">
+                            <h3 className="text-sm font-semibold text-[var(--ink)]">
+                              {col.name}
+                            </h3>
+                            <span
+                              className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full border ${
+                                col.isActive
+                                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20'
+                                  : 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20'
+                              }`}
+                            >
+                              {col.isActive ? 'Active' : 'Inactive'}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ink-soft)] mt-1 font-mono">
+                            <span>Slug: <strong>{col.slug}</strong></span>
+                            {col.officialEmail && (
+                              <>
+                                <span>&bull;</span>
+                                <span>{col.officialEmail}</span>
+                              </>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center space-x-2">
-                      <a
-                        href={`http://${col.devSubdomain}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors"
-                      >
-                        <span>Visit Tenant</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
+                      <div className="flex items-center space-x-2">
+                        <Link
+                          href={`/college/${col.slug}`}
+                          target="_blank"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--primary-soft)]/50 text-xs font-semibold text-[var(--ink)] transition-colors"
+                        >
+                          <span>Campus Portal</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Right 1 Col: Platform Security & Policy Summary */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white mb-1">
-                Security Controls
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
-                Active platform cryptographic boundaries.
-              </p>
+            {/* Right 1 Col: Quick Actions */}
+            <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-xs space-y-4">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[var(--ink)]">
+                  Quick Actions
+                </h2>
+                <p className="text-xs text-[var(--ink-soft)] mt-0.5">
+                  Frequently accessed platform operations.
+                </p>
+              </div>
 
-              <div className="space-y-4">
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
-                  <div className="flex items-center space-x-2 mb-1">
-                    <Lock className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                    <span className="text-xs font-semibold text-slate-900 dark:text-white">
-                      Host Isolation
-                    </span>
+              <div className="space-y-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('colleges')}
+                  className="w-full flex items-center justify-between p-3.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--primary-soft)]/50 hover:border-[var(--primary)] text-left transition-all cursor-pointer group"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                      <Building2 className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--primary)] transition-colors">
+                        Manage Institutions
+                      </p>
+                      <p className="text-[11px] text-[var(--ink-soft)]">
+                        Add colleges, configure portals & payment
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Platform authentication is only allowed when incoming host resolves to <code className="text-purple-600 dark:text-purple-400">admin.*</code>.
-                  </p>
-                </div>
+                  <ArrowRight className="w-4 h-4 text-[var(--ink-soft)] group-hover:text-[var(--primary)] group-hover:translate-x-0.5 transition-all" />
+                </button>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
-                  <div className="flex items-center space-x-2 mb-1">
-                    <Key className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    <span className="text-xs font-semibold text-slate-900 dark:text-white">
-                      Token Signing Key
-                    </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('admins')}
+                  className="w-full flex items-center justify-between p-3.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--primary-soft)]/50 hover:border-[var(--primary)] text-left transition-all cursor-pointer group"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                      <Users className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--primary)] transition-colors">
+                        Manage Super-Admins
+                      </p>
+                      <p className="text-[11px] text-[var(--ink-soft)]">
+                        Add administrators & manage access
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Signed with <code className="text-emerald-600 dark:text-emerald-400">PLATFORM_JWT_SECRET</code>, distinct from tenant college secret.
-                  </p>
-                </div>
+                  <ArrowRight className="w-4 h-4 text-[var(--ink-soft)] group-hover:text-[var(--primary)] group-hover:translate-x-0.5 transition-all" />
+                </button>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
-                  <div className="flex items-center space-x-2 mb-1">
-                    <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <span className="text-xs font-semibold text-slate-900 dark:text-white">
-                      Anti-Replay Protection
-                    </span>
+                <Link
+                  href="/"
+                  className="w-full flex items-center justify-between p-3.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--primary-soft)]/50 hover:border-[var(--primary)] text-left transition-all cursor-pointer group"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                      <ExternalLink className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--primary)] transition-colors">
+                        Public Directory
+                      </p>
+                      <p className="text-[11px] text-[var(--ink-soft)]">
+                        View public student directory
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    90-second in-memory cache blocks TOTP code reuse within rotating authentication windows.
-                  </p>
-                </div>
+                  <ArrowRight className="w-4 h-4 text-[var(--ink-soft)] group-hover:text-[var(--primary)] group-hover:translate-x-0.5 transition-all" />
+                </Link>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Tab: Super-Administrators Management */}
+      {/* Tab 2: Super-Administrators Management */}
       {activeTab === 'admins' && <PlatformAdminsTab />}
 
-      {/* Tab 2: Institutions & College Management */}
+      {/* Tab 3: Institutions & College Management */}
       {activeTab === 'colleges' && <PlatformCollegesTab />}
-
-      {/* Tab 3: Security & Access Control */}
-      {activeTab === 'security' && (
-        <div className="space-y-6">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
-              Platform Security Architecture & Access Control
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
-              Multi-layered cryptographic defenses and cross-boundary protections.
-            </p>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Policy 1: TOTP Multi-Factor Authentication */}
-              <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-3">
-                <div className="flex items-center space-x-2 text-purple-600 dark:text-purple-400">
-                  <Key className="w-5 h-5" />
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    RFC 6238 TOTP Two-Factor Authentication
-                  </h3>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Platform administrators authenticate using rotating 6-digit TOTP codes computed from Base32 secrets. Secrets are stored at rest encrypted with AES-256-GCM. An in-memory anti-replay cache rejects reuse of identical codes within a 90-second window.
-                </p>
-                <div className="pt-2 text-[11px] font-mono text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Enforced on /api/platform/auth/login</span>
-                </div>
-              </div>
-
-              {/* Policy 2: Dedicated Host-Only Cookie Policy */}
-              <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-3">
-                <div className="flex items-center space-x-2 text-emerald-600 dark:text-emerald-400">
-                  <Lock className="w-5 h-5" />
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Dedicated Host-Only Cookie: yuva_platform_token
-                  </h3>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Platform sessions use a dedicated cookie <code className="font-mono text-purple-600 dark:text-purple-400">yuva_platform_token</code> with <code className="font-mono">SameSite=Strict</code>, <code className="font-mono">HttpOnly=true</code>, and a 4-hour lifespan. No Domain attribute is set, guaranteeing that college subdomains cannot read or send platform credentials.
-                </p>
-                <div className="pt-2 text-[11px] font-mono text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Strict cookie-first architecture</span>
-                </div>
-              </div>
-
-              {/* Policy 3: Cross-Boundary Role Isolation */}
-              <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-3">
-                <div className="flex items-center space-x-2 text-blue-600 dark:text-blue-400">
-                  <ShieldCheck className="w-5 h-5" />
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Cross-Boundary Role Isolation
-                  </h3>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Backend middleware rejects college administrator, club manager, and student tokens on platform endpoints with HTTP 403. Conversely, platform tokens are rejected on college endpoints, strictly isolating platform operations from institutional tenant data.
-                </p>
-                <div className="pt-2 text-[11px] font-mono text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Verified by authenticatePlatformToken</span>
-                </div>
-              </div>
-
-              {/* Policy 4: PostgreSQL Row-Level Security (RLS) Bypass Role */}
-              <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-3">
-                <div className="flex items-center space-x-2 text-amber-600 dark:text-amber-400">
-                  <Database className="w-5 h-5" />
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Database platform_ops Client
-                  </h3>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  The Express backend accesses <code className="font-mono text-purple-600 dark:text-purple-400">platform_admins</code> using a dedicated <code className="font-mono">platform_ops</code> Prisma client configured with <code className="font-mono">BYPASSRLS</code> privileges, completely isolated from college tenant connection pools.
-                </p>
-                <div className="pt-2 text-[11px] font-mono text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Isolated database connection pool</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Tab 4: System Architecture */}
-      {activeTab === 'telemetry' && (
-        <div className="space-y-6">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
-              System Architecture & BFF Communication Layer
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
-              Next.js 16 App Router BFF Proxy upstream forwarding topology.
-            </p>
-
-            <div className="space-y-4 font-mono text-xs">
-              <div className="p-4 rounded-xl bg-slate-900 text-slate-200 overflow-x-auto">
-                <div className="text-purple-400 font-semibold mb-2">{'// Platform Request Flow'}</div>
-                <div>1. Client Request: https://admin.4thepeople.in/api/platform/auth/login</div>
-                <div>2. Next.js Middleware: Resolves host type PLATFORM_ADMIN & sets x-yuva-clean-host</div>
-                <div>3. Next.js Route Handler: Proxies to internal Express backend with preserved headers</div>
-                <div>4. Express resolveCollege: Identifies admin slug &rarr; sets req.isPlatform = true</div>
-                <div>5. Express platformAuthController: Verifies bcrypt hash + TOTP &rarr; Sets yuva_platform_token</div>
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
-                <h4 className="font-bold text-slate-900 dark:text-white mb-1 font-sans">
-                  Environment Configuration
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
-                  <div>Proxy URL: <code>http://localhost:5000</code></div>
-                  <div>Database: <code>yuva_test (PostgreSQL 16)</code></div>
-                  <div>Node Environment: <code>development / test</code></div>
-                  <div>Next.js Version: <code>16.0.7</code></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </PlatformAdminLayout>
   );
 }

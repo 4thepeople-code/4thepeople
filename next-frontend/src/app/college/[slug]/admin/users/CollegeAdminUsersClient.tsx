@@ -100,18 +100,23 @@ export function CollegeAdminUsersClient({ slug }: CollegeAdminUsersClientProps) 
     }
   };
 
-  // User classification helpers
-  const isManager = useCallback((u: User) => {
-    return (
-      Boolean(u.isManager) ||
-      Boolean(u.isInvitedManager) ||
-      Boolean(u.memberships && u.memberships.some((m) => m.role === 'MANAGER'))
-    );
-  }, []);
-
+  // User classification helpers (Strict partitioning: Admins > Managers > Students)
   const isAdmin = useCallback((u: User) => {
     return u.role === 'COLLEGE_ADMIN' || u.role === 'ADMIN';
   }, []);
+
+  const isManager = useCallback(
+    (u: User) => {
+      // Non-admin accounts holding manager roles, invitations, or memberships
+      return (
+        !isAdmin(u) &&
+        (Boolean(u.isManager) ||
+          Boolean(u.isInvitedManager) ||
+          Boolean(u.memberships && u.memberships.some((m) => m.role === 'MANAGER')))
+      );
+    },
+    [isAdmin]
+  );
 
   const isStudent = useCallback(
     (u: User) => {
@@ -375,6 +380,17 @@ export function CollegeAdminUsersClient({ slug }: CollegeAdminUsersClientProps) 
     {
       header: 'Assigned Role / Roll No',
       render: (u: User) => {
+        if (isAdmin(u)) {
+          const clubs = u.managedClubs || [];
+          if (clubs.length > 0) {
+            return (
+              <span className="text-xs text-purple-700 dark:text-purple-300 font-medium">
+                Administrator ({clubs.length} {clubs.length === 1 ? 'Club' : 'Clubs'})
+              </span>
+            );
+          }
+          return <span className="text-xs text-purple-700 dark:text-purple-300 font-medium">Administrator</span>;
+        }
         if (isManager(u)) {
           const clubs = u.managedClubs || [];
           if (clubs.length === 0) {
@@ -389,7 +405,7 @@ export function CollegeAdminUsersClient({ slug }: CollegeAdminUsersClientProps) 
         if (u.rollNumber) {
           return <span className="font-mono text-xs font-semibold text-[#1C1B1F] dark:text-[#F5F3EF]">{u.rollNumber}</span>;
         }
-        return <span className="text-xs text-[#8E8B85]">Administrator</span>;
+        return <span className="text-xs text-[#8E8B85]">—</span>;
       },
     },
     {

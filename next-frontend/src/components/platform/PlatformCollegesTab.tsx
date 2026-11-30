@@ -407,7 +407,7 @@ export default function PlatformCollegesTab() {
               <span>Multi-Tenant Institution Management</span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Provision colleges independently, manage administrators, and maintain PostgreSQL RLS tenant boundaries.
+              Provision institutions, configure payment gateways, and manage campus administrators.
             </p>
           </div>
 
@@ -929,7 +929,7 @@ export default function PlatformCollegesTab() {
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
                 />
                 <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">
-                  A cryptographically secure activation invitation will be dispatched via Brevo. The account status will be set to <strong>Pending Activation</strong> until the administrator sets their password.
+                  An activation invitation email will be dispatched to the administrator. The account status will be set to <strong>Pending Activation</strong> until the administrator sets their password.
                 </p>
               </div>
 
