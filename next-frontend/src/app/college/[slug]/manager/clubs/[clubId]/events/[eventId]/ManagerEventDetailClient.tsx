@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTheme } from '@/context/ThemeContext';
@@ -58,6 +58,7 @@ import {
   Link2,
   Camera,
   Edit3,
+  ClipboardPaste,
 } from 'lucide-react';
 
 export interface ManagerEventDetailClientProps {
@@ -761,6 +762,156 @@ export function ManagerEventDetailClient({
     }
   };
 
+  // ============================================================================
+  // Clipboard Copy-Paste Helpers (Photo Gallery & Winner Photos)
+  // ============================================================================
+
+  // Helper: Extract image files from clipboard DataTransfer (Ctrl+V events)
+  const extractImagesFromClipboard = (clipboardData: DataTransfer | null): File[] => {
+    if (!clipboardData) return [];
+    const files: File[] = [];
+
+    // 1. Check clipboardData.files first (e.g. copied image files from file explorer or browser)
+    if (clipboardData.files && clipboardData.files.length > 0) {
+      for (let i = 0; i < clipboardData.files.length; i++) {
+        const file = clipboardData.files[i];
+        if (file.type.startsWith('image/')) {
+          files.push(file);
+        }
+      }
+    }
+
+    // 2. If no files found, inspect clipboardData.items (handles screenshots, copied bitmap/canvas)
+    if (files.length === 0 && clipboardData.items) {
+      for (let i = 0; i < clipboardData.items.length; i++) {
+        const item = clipboardData.items[i];
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            const ext = item.type.split('/')[1] || 'png';
+            const namedFile =
+              file.name && file.name !== 'image.png'
+                ? file
+                : new File([file], `pasted_image_${Date.now()}_${i + 1}.${ext}`, { type: item.type });
+            files.push(namedFile);
+          }
+        }
+      }
+    }
+
+    return files;
+  };
+
+  // Helper: Read images directly from system clipboard using navigator.clipboard.read()
+  const readImagesFromSystemClipboard = async (): Promise<File[]> => {
+    if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.read) {
+      throw new Error('DIRECT_READ_NOT_SUPPORTED');
+    }
+    const items = await navigator.clipboard.read();
+    const files: File[] = [];
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      for (const type of item.types) {
+        if (type.startsWith('image/')) {
+          const blob = await item.getType(type);
+          const ext = type.split('/')[1] || 'png';
+          const file = new File([blob], `pasted_image_${Date.now()}_${i + 1}.${ext}`, { type });
+          files.push(file);
+        }
+      }
+    }
+
+    return files;
+  };
+
+  // Gallery: Paste button click handler
+  const handleGalleryPasteFromClipboard = async () => {
+    try {
+      const files = await readImagesFromSystemClipboard();
+      if (files.length === 0) {
+        showToast('No image found in clipboard. Copy an image first, then paste.', true);
+        return;
+      }
+      showToast(`Pasting and uploading ${files.length} photo(s)...`);
+      await uploadPhotoFiles(files);
+    } catch (err: unknown) {
+      console.warn('Clipboard read error:', err);
+      showToast('Could not read clipboard automatically. Please press Ctrl+V / Cmd+V to paste.', true);
+    }
+  };
+
+  // Gallery: Dropzone paste event handler
+  const handleGalleryPaste = async (e: React.ClipboardEvent) => {
+    const files = extractImagesFromClipboard(e.clipboardData);
+    if (files.length > 0) {
+      e.preventDefault();
+      showToast(`Pasting and uploading ${files.length} photo(s)...`);
+      await uploadPhotoFiles(files);
+    }
+  };
+
+  // Winner: Paste button click handler
+  const handleWinnerPhotoPasteFromClipboard = async () => {
+    try {
+      const files = await readImagesFromSystemClipboard();
+      if (files.length === 0) {
+        showToast('No image found in clipboard. Copy an image first, then paste.', true);
+        return;
+      }
+      showToast('Pasting winner photo from clipboard...');
+      await handleWinnerPhotoUploadFile(files[0]);
+    } catch (err: unknown) {
+      console.warn('Clipboard read error:', err);
+      showToast('Could not read clipboard automatically. Please press Ctrl+V / Cmd+V to paste.', true);
+    }
+  };
+
+  // Winner: Dropzone paste event handler
+  const handleWinnerPhotoPaste = async (e: React.ClipboardEvent) => {
+    const files = extractImagesFromClipboard(e.clipboardData);
+    if (files.length > 0) {
+      e.preventDefault();
+      await handleWinnerPhotoUploadFile(files[0]);
+    }
+  };
+
+  // Global Keyboard Paste Listener (Ctrl+V / Cmd+V anywhere on page)
+  useEffect(() => {
+    const handleGlobalPaste = async (e: ClipboardEvent) => {
+      // 1. If winner modal is open:
+      if (winnerModalOpen) {
+        const imageFiles = extractImagesFromClipboard(e.clipboardData);
+        if (imageFiles.length > 0) {
+          e.preventDefault();
+          showToast('Pasting winner photo from clipboard...');
+          await handleWinnerPhotoUploadFile(imageFiles[0]);
+        }
+        return;
+      }
+
+      // 2. If Winner modal is not open, ignore if user is currently typing in an input/textarea
+      const activeEl = document.activeElement as HTMLElement | null;
+      const isTyping =
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.isContentEditable);
+
+      if (isTyping) return;
+
+      const imageFiles = extractImagesFromClipboard(e.clipboardData);
+      if (imageFiles.length > 0) {
+        e.preventDefault();
+        showToast(`Detected ${imageFiles.length} pasted image(s) from clipboard! Uploading...`);
+        await uploadPhotoFiles(imageFiles);
+      }
+    };
+
+    window.addEventListener('paste', handleGlobalPaste);
+    return () => window.removeEventListener('paste', handleGlobalPaste);
+  }, [winnerModalOpen, uploadPhotoFiles, handleWinnerPhotoUploadFile]);
+
   const handleSaveWinner = async () => {
     if (!winnerTitle.trim() || !winnerName.trim()) {
       showToast('Winner title/position and recipient name are required.', true);
@@ -1388,6 +1539,18 @@ export function ManagerEventDetailClient({
                 </div>
 
                 <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleGalleryPasteFromClipboard}
+                    disabled={galleryUploading}
+                    className="cursor-pointer inline-flex min-h-10 items-center gap-1.5 px-3.5 py-2 bg-[var(--surface)] hover:bg-[var(--primary-soft)] border border-[var(--line)] hover:border-[var(--primary)] text-xs font-bold text-[var(--ink)] rounded-xl shadow-xs transition-colors disabled:opacity-50"
+                    title="Paste image directly from clipboard (or press Ctrl+V anywhere)"
+                  >
+                    <ClipboardPaste className="w-4 h-4 text-[var(--primary)]" />
+                    <span className="hidden sm:inline">Paste Image</span>
+                    <span className="text-[10px] text-[var(--ink-soft)] font-mono font-normal ml-0.5">Ctrl+V</span>
+                  </button>
+
                   <label className="cursor-pointer inline-flex min-h-10 items-center gap-2 px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white text-xs font-bold rounded-xl shadow-xs transition-colors">
                     {galleryUploading ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -1454,10 +1617,12 @@ export function ManagerEventDetailClient({
 
               {/* Drag & Drop Upload Zone */}
               <div
+                tabIndex={0}
+                onPaste={handleGalleryPaste}
                 onDragOver={handleGalleryDragOver}
                 onDragLeave={handleGalleryDragLeave}
                 onDrop={handleGalleryDrop}
-                className={`relative rounded-2xl border-2 border-dashed p-6 text-center transition-all ${
+                className={`relative rounded-2xl border-2 border-dashed p-6 text-center transition-all focus:outline-hidden focus:border-[var(--primary)] ${
                   isGalleryDragging
                     ? 'border-[var(--primary)] bg-[var(--primary-soft)]/50 scale-[1.01] shadow-md'
                     : 'border-[var(--line)] hover:border-[var(--primary)]/60 bg-[var(--bg)]/30'
@@ -1486,13 +1651,29 @@ export function ManagerEventDetailClient({
                         ? (galleryUploadProgress || 'Uploading gallery photos...')
                         : isGalleryDragging
                         ? 'Drop photos here to upload'
-                        : 'Drag & drop photos here, or click to browse'}
+                        : 'Drag & drop photos here, click to browse, or paste with Ctrl+V'}
                     </p>
                     <p className="text-xs text-[var(--ink-soft)] mt-0.5">
                       Upload multiple images simultaneously. PNG, JPG, WEBP accepted.
                     </p>
                   </div>
                 </label>
+
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      handleGalleryPasteFromClipboard();
+                    }}
+                    disabled={galleryUploading}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--surface)] hover:bg-[var(--primary-soft)] border border-[var(--line)] hover:border-[var(--primary)] text-xs font-bold text-[var(--ink)] rounded-xl transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+                  >
+                    <ClipboardPaste className="w-3.5 h-3.5 text-[var(--primary)]" />
+                    <span>Paste from Clipboard (Ctrl+V)</span>
+                  </button>
+                </div>
 
                 {galleryUploadProgress && (
                   <div className="mt-3 flex items-center justify-center gap-2 text-xs font-bold text-[var(--primary)]">
@@ -2027,11 +2208,23 @@ export function ManagerEventDetailClient({
                   />
                 </div>
 
-                {/* 4. Winner Photo Upload with Drag & Drop */}
+                {/* 4. Winner Photo Upload with Drag & Drop & Copy-Paste */}
                 <div>
-                  <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
-                    Winner Photo (Drag & Drop or Click to Upload)
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-bold text-[var(--ink)]">
+                      Winner Photo (Drag & Drop, Browse, or Paste)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleWinnerPhotoPasteFromClipboard}
+                      disabled={winnerPhotoUploading}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 rounded-lg border border-amber-500/30 transition-colors cursor-pointer disabled:opacity-50"
+                      title="Paste image directly from clipboard (Ctrl+V)"
+                    >
+                      <ClipboardPaste className="w-3.5 h-3.5" />
+                      <span>Paste Photo (Ctrl+V)</span>
+                    </button>
+                  </div>
 
                   {winnerPhotoUrl ? (
                     <div className="relative rounded-2xl overflow-hidden border border-[var(--line)] aspect-video bg-[var(--surface)] group">
@@ -2040,27 +2233,40 @@ export function ManagerEventDetailClient({
                         alt="Winner Preview"
                         className="w-full h-full object-cover"
                       />
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (winnerPhotoPublicId) {
-                            try {
-                              await deleteWinnerPhoto(eventId, winnerPhotoPublicId);
-                            } catch (e) {
-                              console.warn('Failed to delete winner photo asset:', e);
+                      <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={handleWinnerPhotoPasteFromClipboard}
+                          disabled={winnerPhotoUploading}
+                          className="p-2 bg-[var(--surface)]/90 hover:bg-[var(--surface)] text-amber-600 dark:text-amber-400 rounded-full transition shadow-md cursor-pointer border border-[var(--line)]"
+                          title="Replace photo with image from clipboard (Ctrl+V)"
+                        >
+                          <ClipboardPaste className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (winnerPhotoPublicId) {
+                              try {
+                                await deleteWinnerPhoto(eventId, winnerPhotoPublicId);
+                              } catch (e) {
+                                console.warn('Failed to delete winner photo asset:', e);
+                              }
                             }
-                          }
-                          setWinnerPhotoUrl('');
-                          setWinnerPhotoPublicId('');
-                        }}
-                        className="absolute top-2 right-2 p-2 bg-rose-600 hover:bg-rose-700 text-white rounded-full transition shadow-md cursor-pointer"
-                        title="Remove Winner Photo"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                            setWinnerPhotoUrl('');
+                            setWinnerPhotoPublicId('');
+                          }}
+                          className="p-2 bg-rose-600 hover:bg-rose-700 text-white rounded-full transition shadow-md cursor-pointer"
+                          title="Remove Winner Photo"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <div
+                      tabIndex={0}
+                      onPaste={handleWinnerPhotoPaste}
                       onDragOver={(e) => {
                         e.preventDefault();
                         setIsWinnerPhotoDragging(true);
@@ -2075,7 +2281,7 @@ export function ManagerEventDetailClient({
                         const file = e.dataTransfer.files?.[0];
                         if (file) await handleWinnerPhotoUploadFile(file);
                       }}
-                      className={`relative rounded-2xl border-2 border-dashed p-4 text-center transition-all ${
+                      className={`relative rounded-2xl border-2 border-dashed p-4 text-center transition-all focus:outline-hidden focus:border-amber-500 ${
                         isWinnerPhotoDragging
                           ? 'border-amber-500 bg-amber-500/10'
                           : 'border-[var(--line)] hover:border-amber-500/50 bg-[var(--surface)]'
@@ -2106,12 +2312,28 @@ export function ManagerEventDetailClient({
                             ? 'Uploading winner photo...'
                             : isWinnerPhotoDragging
                             ? 'Drop photo here'
-                            : 'Drag and drop winner photo, or click to browse'}
+                            : 'Drag & drop winner photo, click to browse, or paste with Ctrl+V'}
                         </p>
                         <p className="text-[11px] text-[var(--ink-soft)]">
                           Upload certificate ceremony or podium photo.
                         </p>
                       </label>
+
+                      <div className="pt-2">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            handleWinnerPhotoPasteFromClipboard();
+                          }}
+                          disabled={winnerPhotoUploading}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 bg-[var(--surface)] hover:bg-amber-500/10 border border-[var(--line)] hover:border-amber-500 text-[11px] font-bold text-[var(--ink)] rounded-lg transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+                        >
+                          <ClipboardPaste className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>Paste from Clipboard (Ctrl+V)</span>
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
